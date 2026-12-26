@@ -72,6 +72,8 @@
   <a href="#entities">Entities</a>
   <a href="#pod">Pod</a>
   <a href="#inventory">Inventory &amp; game text</a>
+  <a href="#weapon">Weapon names</a>
+  <a href="#quest">Quests</a>
   <a href="#camera">Camera</a>
   <a href="#game">Game state</a>
   <a href="#script">Game functions</a>
@@ -579,7 +581,7 @@ nier.on_update(<span class="kw">function</span>()
     "Faith"), Pod programs (2001..2024) and plug-in chips (3000..3999): all checked in game. A chip is not added when
     the player already holds 200 (seen on a full save).</div>
 <pre><code>nier.inventory.add(<span class="num">0</span>, <span class="num">5</span>)    <span class="com">-- +5 Small Recovery</span>
-nier.inventory.add(<span class="num">1003</span>, <span class="num">1</span>)  <span class="com">-- weapon "Faith"</span></code></pre>
+nier.inventory.add(nier.weapon.FAITH, <span class="num">1</span>)</code></pre>
     <div class="uses"><b>Use for:</b> rewards, shops, loot mods, "start with materials" options.</div></div>
 
   <div class="fn any"><div class="sig">nier.text(key) &rarr; string | nil<span class="tag any">ANY</span></div>
@@ -589,6 +591,48 @@ nier.inventory.add(<span class="num">1003</span>, <span class="num">1</span>)  <
     (01..03 = Pod A..C), <code>CORE_ACT_SKILL_NAME_%02d</code> (Pod programs).</div>
 <pre><code>nier.text(<span class="str">"CORE_POD_NAME_03"</span>)   <span class="com">-- "Pod C"</span></code></pre>
     <div class="uses"><b>Use for:</b> mod UIs that show the game's own names, translated for free.</div></div>
+</section>
+
+<section id="weapon">
+  <h2>Weapon names</h2>
+  <p class="lead">Every weapon by its English name, instead of its item id. <code>nier.inventory.name(id)</code> gives the
+  name in the player's language, <code>nier.enums.name("weapon", 1070)</code> the constant's name.</p>
+  <div class="fn any"><div class="sig">nier.weapon.&lt;NAME&gt;<span class="tag any">ANY</span></div>
+    <div class="what">Use it wherever a weapon id is asked: <code>nier.inventory.add</code>,
+    <code>nier.player.set_weapon</code>, or to compare with <code>get_player().weapons</code>.</div>
+<pre><code>nier.inventory.add(nier.weapon.IRON_PIPE, <span class="num">1</span>)
+<span class="kw">if</span> nier.get_player().weapons[<span class="num">1</span>].light == nier.weapon.VIRTUOUS_CONTRACT <span class="kw">then</span> ... <span class="kw">end</span></code></pre>
+    <table>
+      <tr><th>Type</th><th>Names and ids</th></tr>
+      <tr><td>Small swords</td><td><code>BARE_FISTS</code> 1001, <code>FAITH</code> 1003, <code>IRON_PIPE</code> 1013, <code>BEASTBANE</code> 1020, <code>ANCIENT_OVERLORD</code> 1030, <code>PHOENIX_DAGGER</code> 1040, <code>TYPE_4O_SWORD</code> 1050, <code>TYPE_3_SWORD</code> 1060, <code>VIRTUOUS_CONTRACT</code> 1070, <code>CRUEL_OATH</code> 1071, <code>YORHA_ISSUE_BLADE</code> 1080, <code>MACHINE_SWORD</code> 1090</td></tr>
+      <tr><td>Large swords</td><td><code>IRON_WILL</code> 1203, <code>FANG_OF_THE_TWINS</code> 1213, <code>BEASTLORD</code> 1220, <code>PHOENIX_SWORD</code> 1230, <code>TYPE_4O_BLADE</code> 1240, <code>TYPE_3_BLADE</code> 1250, <code>VIRTUOUS_TREATY</code> 1260, <code>CRUEL_BLOOD_OATH</code> 1261, <code>MACHINE_AXE</code> 1270</td></tr>
+      <tr><td>Spears</td><td><code>PHOENIX_LANCE</code> 1400, <code>BEASTCURSE</code> 1420, <code>DRAGOON_LANCE</code> 1430, <code>SPEAR_OF_THE_USURPER</code> 1440, <code>TYPE_4O_LANCE</code> 1450, <code>TYPE_3_LANCE</code> 1460, <code>VIRTUOUS_DIGNITY</code> 1470, <code>CRUEL_ARROGANCE</code> 1471, <code>MACHINE_SPEAR</code> 1480</td></tr>
+      <tr><td>Combat bracers</td><td><code>TYPE_3_FISTS</code> 1600, <code>TYPE_4O_FISTS</code> 1610, <code>VIRTUOUS_GRIEF</code> 1620, <code>CRUEL_LAMENT</code> 1621, <code>DEMONS_CRY</code> 1630, <code>ANGELS_FOLLY</code> 1640, <code>MACHINE_HEADS</code> 1650</td></tr>
+      <tr><td>Crossover / DLC</td><td><code>ENGINE_BLADE</code> 1875, <code>CYPRESS_STICK</code> 1876, <code>EMIL_HEADS</code> 1877</td></tr>
+    </table></div>
+</section>
+
+<section id="quest">
+  <h2>Quests</h2>
+  <p class="lead">The side quests by their English name, and how far the player is. Read-only. Found in the game's code, not
+  tried in game yet.</p>
+  <div class="fn game"><div class="sig">nier.quest.is_complete(quest) &rarr; true | false | nil<span class="tag game">GAME</span><span class="tag exp">EXPERIMENTAL</span></div>
+    <div class="what">The game's own test, the one behind the quest completion rate. <code>nil</code> if unavailable.</div>
+<pre><code>nier.on_update(<span class="kw">function</span>()
+    <span class="kw">if</span> nier.quest.is_complete(nier.quest.EMILS_MEMORIES) <span class="kw">then</span> ... <span class="kw">end</span>
+<span class="kw">end</span>)</code></pre>
+    <div class="uses"><b>Use for:</b> rewards, content that unlocks after a quest.</div></div>
+  <div class="fn any"><div class="sig">nier.quest.get(quest) &rarr; { id, key, constant, name, states } | nil &middot; nier.quest.list()<span class="tag any">ANY</span><span class="tag exp">EXPERIMENTAL</span></div>
+    <div class="what"><code>name</code> is in the player's language. <code>states</code> lists what the game has marked for the
+    quest, e.g. <code>{"RUN_1"}</code>; empty = nothing yet. Going by the quest menu's texts: <code>RUN_1</code>,
+    <code>RUN_2</code>... = in progress, <code>CLR</code> = goal reached, report back, <code>DONE</code> / <code>FIN</code> =
+    finished. To know whether it is finished, use <code>is_complete</code>. <code>list()</code> = the same for every quest;
+    don't call it every frame.</div>
+<pre><code><span class="kw">for</span> _, q <span class="kw">in</span> ipairs(nier.quest.list()) <span class="kw">do</span> nier.log(q.name, table.concat(q.states, <span class="str">" "</span>)) <span class="kw">end</span></code></pre>
+    <div class="uses"><b>Use for:</b> quest trackers, completion checklists.</div></div>
+  <div class="fn any"><div class="sig">nier.quest.&lt;NAME&gt;<span class="tag any">ANY</span></div>
+    <div class="what"><code>JEAN_PAULS_MELANCHOLY</code> 20, <code>MACHINE_EXAMINATION_1</code> 31, <code>MACHINE_EXAMINATION_2</code> 32, <code>FAMILY_SQUABBLE</code> 40, <code>ANIMAL_CARE</code> 71, <code>TURF_WAR</code> 72, <code>MYSTERIOUS_LETTER</code> 85, <code>UNDERGROUND_COLOSSEUM</code> 90, <code>GAMBLERS_COLOSSEUM</code> 91, <code>TRIAL_OF_SAND</code> 92, <code>MYSTERIOUS_INVITATION</code> 95, <code>ROBO_DOJO_WHITE_BELT</code> 100, <code>ROBO_DOJO_BROWN_BELT</code> 101, <code>ROBO_DOJO_BLACK_BELT</code> 102, <code>ROBO_DOJO_RED_AND_WHITE_BELT</code> 103, <code>ROBO_DOJO_RED_BELT</code> 104, <code>LOST_GIRL</code> 110, <code>THE_SUPPLY_TRADERS_REQUEST</code> 120, <code>THE_MANAGERS_REQUEST</code> 121, <code>CAMP_DEVELOPMENT</code> 122, <code>ANEMONES_PAST</code> 123, <code>AMNESIA</code> 130, <code>RESISTANCE_DISAPPEARANCE</code> 140, <code>JACKASS_RESEARCH</code> 150, <code>IMPROVING_COMMUNICATIONS</code> 160, <code>INVESTIGATING_COMMUNICATIONS</code> 162, <code>TERMINAL_REPAIRS</code> 170, <code>FIND_A_PRESENT</code> 171, <code>DATA_ANALYSIS_FREAK</code> 180, <code>DATA_ANALYSIS_FREAK_2</code> 181, <code>LORD_OF_THE_VALLEY</code> 210, <code>VANQUISH_THE_BAD_BOT</code> 220, <code>PLAY_WITH_US</code> 221, <code>STORAGE_ELEMENT</code> 222, <code>HALF_WIT_INVENTOR</code> 240, <code>IDIOT_SAVANT</code> 250, <code>GAME_DEV_MACHINE_LV_1</code> 290, <code>GAME_DEV_MACHINE_LV_2</code> 291, <code>GAME_DEV_MACHINE_LV_3</code> 292, <code>SPEED_STAR</code> 300, <code>EMILS_MEMORIES</code> 330, <code>PHOTOGRAPHS</code> 340, <code>MEMENTO_OF_11B</code> 410, <code>TREASURE_HUNT_AT_THE_CASTLE</code> 440, <code>THE_WANDERING_COUPLE</code> 500, <code>DATA_ON_THE_OLD_WORLD</code> 520, <code>CULINARY_RESEARCHER</code> 532, <code>YORHA_BETRAYERS</code> 540, <code>RECONNAISSANCE_SQUAD</code> 550, <code>DEVOLAS_REQUEST</code> 560, <code>POPOLAS_ERRAND</code> 561, <code>THE_TWINS_REQUEST</code> 562, <code>HERITAGE_OF_THE_PAST</code> 590, <code>RETRIEVE_THE_CONFIDENTIAL_INTEL</code> 640, <code>SORTING_TROUBLE</code> 650, <code>SORTING_TROUBLE_2</code> 651, <code>SORTING_TROUBLE_3</code> 652, <code>STAMP_COLLECTING</code> 660, <code>PARADE_ESCORT</code> 680, <code>GATHERING_KEEPSAKES</code> 720, <code>THE_WEAPON_DEALERS_REQUEST</code> 770, <code>THE_RECLUSE</code> 800, <code>THE_RECLUSE_STAYS_HOME</code> 801, <code>THE_PERMANENT_RECLUSE</code> 802, <code>EMILS_DETERMINATION</code> 900.<br><code>MEMENTO_OF_11B</code> is "11B's Memento" (a Lua name can't start with a digit);
+    <code>JEAN_PAULS_MELANCHOLY</code> is "Sartre's Melancholy" in some regions.</div></div>
 </section>
 
 <section id="camera">
@@ -892,7 +936,7 @@ nier.config.load(<span class="str">"my_mod"</span>, settings)            <span c
     <code>ENEMY</code> 2, <code>OTHER</code> 3 (names not confirmed in game yet).</div></div>
 
   <div class="fn any"><div class="sig">nier.enums.name(kind, value) &rarr; name | nil<span class="tag any">ANY</span></div>
-    <div class="what">Reverse lookup for <code>"action"</code>, <code>"ladder"</code>, <code>"camera_mode"</code> or <code>"speed"</code>.</div>
+    <div class="what">Reverse lookup for <code>"action"</code>, <code>"ladder"</code>, <code>"camera_mode"</code>, <code>"speed"</code>, <code>"weapon"</code> or <code>"quest"</code>.</div>
 <pre><code>nier.log(<span class="str">"doing"</span>, nier.enums.name(<span class="str">"action"</span>, p.action_state) <span class="kw">or</span> p.action_state)</code></pre>
     <div class="uses"><b>Use for:</b> logs and debug UIs; when you find what an unnamed value means, it can be added to
     the framework.</div></div>

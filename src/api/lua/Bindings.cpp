@@ -22,6 +22,7 @@
 #include "LuaUtil.hpp"
 #include "MotionBindings.hpp"
 #include "PodBindings.hpp"
+#include "QuestBindings.hpp"
 #include "SettingsBindings.hpp"
 
 #include "Bindings.hpp"
@@ -88,6 +89,7 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
     bind_game(lua, nier);
     bind_config(lua, nier);
     bind_inventory(lua, nier);
+    bind_quest(lua, nier);
     bind_enums(lua, nier);
     bind_input(lua, nier);
     bind_settings(lua, nier);

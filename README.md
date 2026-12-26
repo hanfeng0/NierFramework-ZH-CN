@@ -16,6 +16,7 @@ What mods can do today (full reference: [docs/lua-api.html](docs/lua-api.html)):
 - **Camera:** offset (distance, shoulder, height, pitch, yaw), focus on any world point, FOV, free placement and freeze.
 - **Mod settings:** declare options once; they appear in our menu and in YoRHa Protocol's Mod Menu.
 - **Animation replacement:** other motions of the character or your own `.mot` files, switched by script.
+- **Weapon and quest names** (`nier.weapon.FAITH`, `nier.quest.AMNESIA`) and side quest progress.
 - **Pod, inventory, game texts, location, game state / speed / flags** and the game's own script functions.
 - **Native plugins** through a stable C API (`include/nierframework/API.h`), plus an ImGui menu (**Insert**).
 - **Bigger memory pools** for large texture / model mods (`[Memory] LimitBreak=1` in `nierframework/config.ini`):

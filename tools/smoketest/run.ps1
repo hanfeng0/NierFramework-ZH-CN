@@ -128,6 +128,8 @@ $required += @(
     "SMOKETEST settings bad cards rejected =\s+true\s+true\s+true\s+true\s+true",
     "SMOKETEST settings saved count =\s+5",
     "SMOKETEST category speed =\s+nil\s+unavailable rejected =\s+true",
+    "SMOKETEST quest ids =\s+20\s+900\s+weapon ids =\s+1070\s+1877\s+names =\s+VIRTUOUS_CONTRACT\s+AMNESIA",
+    "SMOKETEST quest unavailable =\s+nil\s+0\s+bad args rejected =\s+true\s+true\s+true",
     "SMOKETEST motion load =\s+nil\s+string",
     "SMOKETEST motion file =\s+pl0000_0009\s+61",
     "SMOKETEST motion rules =\s+2\s+true\s+false\s+1\s+bad args rejected =\s+true\s+true",

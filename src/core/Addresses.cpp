@@ -370,6 +370,19 @@ void register_all(core::AnchorResolver& r) {
                     .via(Strategy::pattern("48 C7 C2 FF FF FF FF 48 FF C2 80 3C 11 00 75 F7 E9"))
                     .via(Strategy::pattern("8B D9 83 F9 FF 75 1F 48 8D 0D ? ? ? ? E8").rip(15));
 
+    // --- Quests -------------------------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-26), details in sdk/Quest.hpp. MiscState.getQuestClearRate
+    // (+0x3F3EA0) walks the quest table (+0xC4D820) and counts the ids for which +0x3F7310(id, 0) is true.
+    // Primary: that call (4 identical loops). Fallback: the calls of the quest chapter list (+0x3F5CE2...).
+    quest_is_complete = &r.add("QuestIsComplete", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                            .via(Strategy::pattern("8B 4B D4 33 D2 E8 ? ? ? ? 85 C0 74 02 FF").rip(6))
+                            .via(Strategy::pattern("0F B7 0F 33 D2 E8 ? ? ? ? 85 C0 74").rip(6));
+    // Array of active scene states: "mov reg, [array+8] / ... / mov reg, [array+0x10]" before the binary search by hash.
+    // Primary: inside QuestIsComplete (+0x3F77E9). Fallback: the "q%03d_RUN_%d_CLEAR" test (+0x3F7242).
+    scene_states = &r.add("SceneStates", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                       .via(Strategy::pattern("48 8B 3D ? ? ? ? 4C 8B C7 4C 8B 15 ? ? ? ? 49 8B CA 48 C1 E1 05").rip(3).add(-8))
+                       .via(Strategy::pattern("44 8B D7 48 8B 1D ? ? ? ? 4C 8B C3 4C 8B 1D ? ? ? ? 49 8B CB 48 C1 E1 05").rip(6).add(-8));
+
     // --- Damage (mid-hook sites) -----------------------------------------------------------------------
     // NierFramework reversing (build 0x6AC89519, 2026-12-02), hardware write breakpoints on the hp of an enemy / of
     // the player while taking hits. Both sites are the instruction that applies the damage; they run on the game's

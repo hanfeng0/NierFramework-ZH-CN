@@ -236,6 +236,28 @@ void test_enums() {
     check(!en::name_of(en::action, 12345), "enum name lookup of an unknown value");
 }
 
+// nier.weapon / nier.quest: unique ids, and names a script can write (UPPER_CASE, not starting with a digit).
+void test_weapon_quest_names() {
+    namespace en = nierfw::sdk::enums;
+    const auto valid = [](std::span<const en::Named> table) {
+        for (const auto& a : table) {
+            if (a.name.empty() || (a.name[0] >= '0' && a.name[0] <= '9') ||
+                a.name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != std::string_view::npos) {
+                return false;
+            }
+            for (const auto& b : table) {
+                if (&a != &b && (a.name == b.name || a.value == b.value)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+    check(valid(en::weapon) && std::size(en::weapon) == 40, "weapon names");
+    check(valid(en::quest) && std::size(en::quest) == 65, "quest names");
+    check(!en::name_of(en::quest, 70) && !en::name_of(en::quest, 131) && !en::name_of(en::quest, 470), "unused quests left out");
+}
+
 void test_flags() {
     namespace en = nierfw::sdk::enums;
     bool unique = true, in_range = true;
@@ -473,6 +495,7 @@ int main() {
     test_script_signature();
     test_skeleton_lookup();
     test_enums();
+    test_weapon_quest_names();
     test_flags();
     test_mot_file();
     test_mod_settings();

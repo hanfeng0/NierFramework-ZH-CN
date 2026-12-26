@@ -31,7 +31,14 @@ std::span<const en::Named> table_of(const std::string& kind) {
     if (kind == "speed") {
         return en::speed;
     }
-    throw sol::error{std::format("nier.enums.name: unknown kind '{}' (use \"action\", \"ladder\", \"camera_mode\" or \"speed\")", kind)};
+    if (kind == "weapon") {
+        return en::weapon;
+    }
+    if (kind == "quest") {
+        return en::quest;
+    }
+    throw sol::error{std::format("nier.enums.name: unknown kind '{}' (use \"action\", \"ladder\", \"camera_mode\", \"speed\", \"weapon\" or \"quest\")",
+                                 kind)};
 }
 } // namespace
 

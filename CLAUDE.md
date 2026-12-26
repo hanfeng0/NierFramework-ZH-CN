@@ -145,6 +145,11 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   ItemTextTable, every category: items, weapons, chips, Pod programs = items 2001..2024). get_player also has
   `weapons[set].light_name/heavy_name`, `pod_program_names`, `pod_levels` (PodLevels anchor, 1..4) and `pod_skin`/`pod_skin_name`
   (PodSkins anchor: one skin per character shared by its 3 Pods, item id = value + 950, -1 = default). Texts are read from memory, never from asset files.
+- `nier.weapon.<NAME>` (40 item ids) and `nier.quest.<NAME>` (65 side quests), values in src/sdk/Enums.hpp, generated from the game's
+  tables and English texts (WeaponInfoTable, quest table +0xC4D820, PAUSE_QUEST_NAME_q%03d); not in the C header.
+  `nier.quest.get/list/is_complete` (src/sdk/Quest): progress = active "scene states" named `q120/RUN_1`, `q120/DONE`... read from the
+  SceneStates anchor (+0xFC2710); is_complete = the game's QuestIsComplete (+0x3F7310, game thread, never with an id outside
+  enums::quest: the game doesn't check it). Read-only. TODO(reversing): validate live, incl. whether older states stay active.
 - `nier.camera.set_fov/set_distance/set_position/set_look_at/set_rotation/set_frozen` + `clear_*` (core::camera::Override): the game's
   timed overrides in cCameraGame ({value, seconds}, sdk/Offsets has the evidence), refreshed before every update with 0.25 s.
   `nier.game.set_category_speed(nier.enums.speed.X, v)` = SpeedManager `extra`. From code, TODO(reversing): validate live.
