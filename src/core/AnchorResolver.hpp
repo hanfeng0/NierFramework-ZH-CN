@@ -59,7 +59,7 @@ public:
     Strategy& opcode(size_t max_instructions, uint8_t op);
     // Start of the function containing the current address.
     Strategy& function_start();
-    // Reads a pointer at the current address (SEH-checked).
+    // Reads a pointer at the current address (checked).
     Strategy& deref();
     // Walks back (up to max_back bytes) to the "CC CC CC" padding before a function; result = padding end.
     Strategy& int3_function_start(size_t max_back = 0x100);

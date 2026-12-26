@@ -29,6 +29,8 @@
 #include "sdk/Rtti.hpp"
 #include "core/AnchorResolver.hpp"
 
+#include "../FaultWatch.hpp"
+
 #ifndef NIERFW_DEFAULT_GAME_EXE
 #define NIERFW_DEFAULT_GAME_EXE L"C:\\Program Files (x86)\\Steam\\steamapps\\common\\NieRAutomata\\NieRAutomata.exe"
 #endif
@@ -150,6 +152,7 @@ int wmain(int argc, wchar_t** argv) {
     spdlog::set_default_logger(logger);
 
     bool verify = false;
+    fault_watch::start();
     bool pools = false;
     std::optional<uintptr_t> xrefs_rva{};
     std::optional<uintptr_t> disasm_rva{};
@@ -267,5 +270,5 @@ int wmain(int argc, wchar_t** argv) {
         }
     }
 
-    return failed == 0 ? 0 : 1;
+    return fault_watch::ok() && failed == 0 ? 0 : 1;
 }

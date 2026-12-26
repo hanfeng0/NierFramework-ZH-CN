@@ -1,6 +1,9 @@
 #include <array>
+#include <cstring>
 #include <mutex>
 #include <unordered_map>
+
+#include <Windows.h>
 
 #include "core/Memory.hpp"
 
@@ -33,18 +36,8 @@ std::mutex g_cache_mutex{};
 std::unordered_map<uintptr_t, std::shared_ptr<const ClassInfo>> g_cache{};
 
 std::optional<std::string> read_decorated_name(uintptr_t type_descriptor) {
-    std::string out{};
-    for (size_t i = 0; i < MAX_NAME; ++i) {
-        const auto c = mem::safe_read<char>(type_descriptor + TYPE_DESCRIPTOR_NAME_OFFSET + i);
-        if (!c) {
-            return std::nullopt;
-        }
-        if (*c == '\0') {
-            return out.starts_with(".?A") ? std::optional{out} : std::nullopt;
-        }
-        out.push_back(*c);
-    }
-    return std::nullopt;
+    auto name = mem::safe_string<char>(type_descriptor + TYPE_DESCRIPTOR_NAME_OFFSET, MAX_NAME);
+    return name && name->starts_with(".?A") ? name : std::nullopt;
 }
 
 std::shared_ptr<const ClassInfo> build(uintptr_t vtable) {
@@ -92,7 +85,94 @@ std::shared_ptr<const ClassInfo> build(uintptr_t vtable) {
 
     return info;
 }
+
+// Copy of a module's non-executable sections, indexed by RVA (the rest is zero).
+struct DataImage {
+    struct Range {
+        size_t begin, end;
+    };
+    std::vector<uint8_t> bytes;
+    std::vector<Range> sections;
+
+    template <typename T> std::optional<T> at(uint64_t rva) const {
+        if (rva > bytes.size() || bytes.size() - rva < sizeof(T)) {
+            return std::nullopt;
+        }
+        T value{};
+        std::memcpy(&value, bytes.data() + rva, sizeof(T));
+        return value;
+    }
+};
+
+DataImage copy_data(uintptr_t module) {
+    DataImage image{};
+    const auto dos = mem::safe_read<IMAGE_DOS_HEADER>(module);
+    const auto nt = dos && dos->e_magic == IMAGE_DOS_SIGNATURE ? mem::safe_read<IMAGE_NT_HEADERS64>(module + dos->e_lfanew) : std::nullopt;
+    if (!nt || nt->Signature != IMAGE_NT_SIGNATURE) {
+        return image;
+    }
+    image.bytes.resize(nt->OptionalHeader.SizeOfImage);
+    const auto first = module + dos->e_lfanew + offsetof(IMAGE_NT_HEADERS64, OptionalHeader) + nt->FileHeader.SizeOfOptionalHeader;
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
+        const auto s = mem::safe_read<IMAGE_SECTION_HEADER>(first + i * sizeof(IMAGE_SECTION_HEADER));
+        if (!s || (s->Characteristics & IMAGE_SCN_MEM_EXECUTE) != 0 || s->VirtualAddress >= image.bytes.size()) {
+            continue;
+        }
+        const size_t begin = s->VirtualAddress;
+        const size_t size = std::min<size_t>(s->Misc.VirtualSize, image.bytes.size() - begin);
+        if (size != 0 && mem::safe_copy(image.bytes.data() + begin, reinterpret_cast<const void*>(module + begin), size)) {
+            image.sections.push_back({begin, begin + size});
+        }
+    }
+    return image;
+}
+
+// RVA of the first pointer-sized slot whose value (an address) satisfies `match`.
+template <typename F> std::optional<size_t> find_slot(const DataImage& image, F&& match) {
+    for (const auto& s : image.sections) {
+        for (size_t rva = (s.begin + 7) & ~size_t{7}; rva + sizeof(uintptr_t) <= s.end; rva += sizeof(uintptr_t)) {
+            if (match(*image.at<uintptr_t>(rva))) {
+                return rva;
+            }
+        }
+    }
+    return std::nullopt;
+}
 } // namespace
+
+std::optional<uintptr_t> find_vtable(uintptr_t module, std::string_view class_name) {
+    for (const std::string_view prefix : {"class ", "struct "}) {
+        if (class_name.starts_with(prefix)) {
+            class_name.remove_prefix(prefix.size());
+        }
+    }
+    const auto image = copy_data(module);
+    // A vtable follows a pointer to its CompleteObjectLocator, which holds its own RVA and the class's TypeDescriptor.
+    const auto slot = find_slot(image, [&](uintptr_t value) {
+        const auto col_rva = value - module; // wraps to a huge number below the module: at() rejects it
+        const auto col = image.at<CompleteObjectLocator>(col_rva);
+        if (!col || col->signature != 1 || static_cast<uint32_t>(col->self) != col_rva) {
+            return false;
+        }
+        const size_t name = static_cast<uint32_t>(col->type_descriptor) + TYPE_DESCRIPTOR_NAME_OFFSET;
+        if (name >= image.bytes.size()) {
+            return false;
+        }
+        const auto text = reinterpret_cast<const char*>(image.bytes.data() + name);
+        const std::string_view decorated{text, strnlen(text, std::min(MAX_NAME, image.bytes.size() - name))};
+        return decorated.starts_with(".?A") && (decorated == class_name || undecorate(decorated) == class_name);
+    });
+    return slot ? std::optional{module + *slot + sizeof(uintptr_t)} : std::nullopt;
+}
+
+std::optional<uintptr_t> find_global_object(uintptr_t module, std::string_view class_name) {
+    const auto vtable = find_vtable(module, class_name);
+    if (!vtable) {
+        return std::nullopt;
+    }
+    const auto slot = find_slot(copy_data(module), [&](uintptr_t value) { return value == *vtable; });
+    return slot ? std::optional{module + *slot} : std::nullopt;
+}
 
 std::string undecorate(std::string_view d) {
     // .?AV (class) / .?AU (struct) + Name@Scope1@Scope2@@

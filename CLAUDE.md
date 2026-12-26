@@ -30,7 +30,9 @@ for testing, then published from their own repo).
 - Every anchor has at least one fallback strategy and fails with a clear log line instead of crashing.
   A fallback must be validated with `nierfw-analyze --verify` (it must find the SAME address as the primary).
   Features that depend on a failed anchor disable themselves.
-- Game pointers are read with checks (`nierfw::mem::safe_read` / SEH), never dereferenced blindly.
+- Game pointers are read with checks (`nierfw::mem::safe_read`), never dereferenced blindly. Probing must not raise exceptions either (no
+  `__try` around a guess, no `IsBadReadPtr`, no kananlib RTTI search): YoRHa Protocol reports every access violation as a crash of
+  the mod, handled or not. `tools/FaultWatch.hpp` makes `nierfw-analyze` and the YoRHa smoke test fail on any.
 - Lua callbacks run only on the game/render thread (inside Present). Other threads must marshal work there.
 - Never redistribute game asset files (reading them for reversing is allowed).
 - Ported AutomataMP code keeps the MIT notice at the top of the file; list new third-party code in `THIRD_PARTY_NOTICES.md`.
@@ -227,7 +229,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
 
 `powershell -ExecutionPolicy Bypass -File tools\run_all_tests.ps1` runs unit tests (`nierfw-tests`),
 `nierfw-analyze --verify` against the installed exe and the smoke test (`tools/smoketest/run.ps1`:
-UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`; run a second time with `-Yorha`). Run it before every commit.
+UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`; run again with `-Yorha`, and with `-Yorha -GameExe` = real exe mapped, anchors and hooks included). Run it before every commit.
 
 ## Input (src/core/InputHooks)
 

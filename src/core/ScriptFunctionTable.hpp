@@ -24,7 +24,7 @@ struct NodeLayout {
 uint32_t crc32(std::string_view s);
 
 // Native function registered under `name` (e.g. "BehaviorAppBase.getHp"); nullopt if not found
-// or the table is unavailable. Safe to call from any thread (read-only walk, SEH-checked).
+// or the table is unavailable. Safe to call from any thread (read-only walk, checked).
 std::optional<uintptr_t> find(std::string_view name);
 
 struct Summary {
@@ -33,7 +33,7 @@ struct Summary {
     size_t functions_in_code{}; // nodes whose function pointer lands in an executable section
     bool cycle_closed{};        // walk returned to the head (expected for a circular list)
 };
-// Visits every node (address of the node object) until fn returns true. Read-only, SEH-checked.
+// Visits every node (address of the node object) until fn returns true. Read-only, checked.
 void for_each_node(const std::function<bool(uintptr_t node)>& fn);
 
 // Walks the whole list once (diagnostics / layout validation).

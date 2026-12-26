@@ -31,7 +31,7 @@ public:
     std::optional<float> facing() const;
     Pl0000 pl() const { return Pl0000{m_behavior}; }
 
-    // Raw field reads (any thread; SEH-checked). Same values the game's getHp/getHpMax return.
+    // Raw field reads (any thread; checked). Same values the game's getHp/getHpMax return.
     std::optional<int32_t> hp() const;
     std::optional<int32_t> hp_max() const;
     std::optional<int32_t> level() const;

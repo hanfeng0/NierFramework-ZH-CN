@@ -3,6 +3,7 @@
 // (with a ResizeBuffers in the middle) and calls DirectInput8Create through the proxy.
 // Usage: nierfw-smoketest.exe <path to dinput8.dll>
 //        nierfw-smoketest.exe <path to nierframework.dll> --yorha   (loaded as a YoRHa Protocol mod, see yorha_host.hpp)
+//        nierfw-smoketest.exe <path to nierframework.dll> --yorha <NieRAutomata.exe>   (same, with the real game mapped, not run)
 // Output: exit code 0 on success; framework log goes to <this exe dir>/nierframework/log.txt.
 
 #include <cstdio>
@@ -16,6 +17,7 @@
 #include <Xinput.h>
 
 #include "yorha_host.hpp"
+#include "../FaultWatch.hpp"
 
 #ifndef DIDFT_OPTIONAL
 #define DIDFT_OPTIONAL 0x80000000 // documented value; missing from some dinput.h versions
@@ -126,10 +128,11 @@ int wmain(int argc, wchar_t** argv) {
         return 1;
     }
     if (yorha) {
+        fault_watch::start(L"crash_plugin.dll");
         char mod_dir[MAX_PATH]{};
         WideCharToMultiByte(CP_UTF8, 0, argv[1], -1, mod_dir, MAX_PATH, nullptr, nullptr);
         *strrchr(mod_dir, '\\') = '\0';
-        if (!fake_host::start(fw, mod_dir)) {
+        if (!fake_host::start(fw, mod_dir, argc > 3 ? argv[3] : nullptr)) {
             return 1;
         }
     }
@@ -205,6 +208,11 @@ int wmain(int argc, wchar_t** argv) {
     for (int i = 0; i < 10; ++i) { // let the framework flush its log
         pump();
         sc->Present(1, 0);
+    }
+
+    if (yorha && !fault_watch::ok()) {
+        std::fflush(stdout);
+        TerminateProcess(GetCurrentProcess(), 1);
     }
 
     std::printf("OK: 240 presents + 1 resize + DirectInput8Create + input paths\n");

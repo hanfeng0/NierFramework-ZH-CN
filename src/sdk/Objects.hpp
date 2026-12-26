@@ -2,7 +2,7 @@
 // Offsets: sdk/Offsets.hpp (ported from AutomataMP, MIT, (c) 2022 praydog).
 //
 // A wrapper can only be created through from()/cast(), which checks the object's RTTI derives from the
-// class, so field reads are never done on an object of the wrong type. Every read is SEH-checked.
+// class, so field reads are never done on an object of the wrong type. Every read is checked.
 #pragma once
 
 #include <cstdint>

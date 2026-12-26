@@ -29,25 +29,13 @@ std::optional<uint64_t> call(core::Anchor* a, uint64_t a0, uint64_t a1 = 0, uint
     return seh::call_generic(*f, static_cast<uintptr_t>(a0), args, 0, false, &out) ? std::optional{out} : std::nullopt;
 }
 
-// UTF-16 string at `p` (SEH-checked, at most 1024 characters) -> UTF-8.
+// UTF-16 string at `p` (checked, at most 1024 characters) -> UTF-8.
 std::optional<std::string> read_wide(uintptr_t p) {
-    if (p == 0) {
+    const auto text = mem::safe_string<wchar_t>(p, 1024);
+    if (!text || text->empty()) {
         return std::nullopt;
     }
-    std::wstring w{};
-    for (size_t i = 0; i < 1024; ++i) {
-        const auto c = mem::safe_read<wchar_t>(p + i * sizeof(wchar_t));
-        if (!c) {
-            return std::nullopt;
-        }
-        if (*c == L'\0') {
-            break;
-        }
-        w.push_back(*c);
-    }
-    if (w.empty()) {
-        return std::nullopt;
-    }
+    const auto& w = *text;
     const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
     std::string out(static_cast<size_t>(n), '\0');
     WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), out.data(), n, nullptr, nullptr);

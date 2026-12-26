@@ -5,10 +5,10 @@
 #include <spdlog/spdlog.h>
 
 #include <utility/Module.hpp>
-#include <utility/RTTI.hpp>
 #include <utility/Scan.hpp>
 
 #include "Memory.hpp"
+#include "sdk/Rtti.hpp"
 
 #include "AnchorResolver.hpp"
 
@@ -115,7 +115,7 @@ Strategy Strategy::rtti_vtable(std::string type_name) {
     auto desc = std::format("rtti vtable \"{}\"", type_name);
     return Strategy{std::move(desc), [type_name = std::move(type_name)](HMODULE m) {
                         std::vector<uintptr_t> out{};
-                        if (const auto r = utility::rtti::find_vtable(m, type_name); r) {
+                        if (const auto r = sdk::rtti::find_vtable(reinterpret_cast<uintptr_t>(m), type_name); r) {
                             out.push_back(*r);
                         }
                         return out;
@@ -126,7 +126,7 @@ Strategy Strategy::rtti_object(std::string type_name) {
     auto desc = std::format("rtti object \"{}\"", type_name);
     Strategy s{std::move(desc), [type_name = std::move(type_name)](HMODULE m) {
                    std::vector<uintptr_t> out{};
-                   if (const auto r = utility::rtti::find_object_inline(m, type_name); r) {
+                   if (const auto r = sdk::rtti::find_global_object(reinterpret_cast<uintptr_t>(m), type_name); r) {
                        out.push_back(*r);
                    }
                    return out;
@@ -322,7 +322,7 @@ bool Anchor::check(HMODULE module, uintptr_t address, std::string& why) const {
         }
         return true;
     case AnchorKind::VTable:
-        if (!utility::rtti::is_vtable(reinterpret_cast<const void*>(address))) {
+        if (sdk::rtti::from_vtable(address) == nullptr) {
             why = "not a vtable (no RTTI locator)";
             return false;
         }

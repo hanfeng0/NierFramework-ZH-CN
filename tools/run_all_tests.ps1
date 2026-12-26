@@ -3,6 +3,7 @@
 #   2. nierfw-analyze --verify anchors against NieRAutomata.exe on disk (skipped if the exe isn't found)
 #   3. smoketest\run.ps1       dinput8.dll in a real D3D11 window: hooks, UI self-test, Lua, plugins
 #   4. smoketest\run.ps1 -Yorha  the same as a YoRHa Protocol mod
+#   5. smoketest\run.ps1 -Yorha -GameExe  the same with the real game mapped (skipped if the exe isn't found)
 # Usage: powershell -ExecutionPolicy Bypass -File tools\run_all_tests.ps1 [-Config RelWithDebInfo] [-GameExe path]
 param(
     [string]$Config = "RelWithDebInfo",
@@ -31,6 +32,12 @@ $results += [pscustomobject]@{ Test = "smoke test"; Ok = ($LASTEXITCODE -eq 0) }
 Write-Host "`n== Smoke test (YoRHa Protocol mod)"
 powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "smoketest\run.ps1") -Config $Config -Yorha | Select-String -Pattern "FAIL|All checks|failed"
 $results += [pscustomobject]@{ Test = "smoke test (YoRHa)"; Ok = ($LASTEXITCODE -eq 0) }
+
+if (Test-Path $GameExe) {
+    Write-Host "`n== Smoke test (YoRHa Protocol mod, real game mapped)"
+    powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "smoketest\run.ps1") -Config $Config -Yorha -GameExe $GameExe | Select-String -Pattern "FAIL|All checks|failed"
+    $results += [pscustomobject]@{ Test = "smoke test (YoRHa + game)"; Ok = ($LASTEXITCODE -eq 0) }
+}
 
 Write-Host "`n== Summary"
 $results | ForEach-Object { Write-Host ("  {0,-26} {1}" -f $_.Test, ($(if ($_.Ok) { "PASS" } else { "FAIL" }))) }

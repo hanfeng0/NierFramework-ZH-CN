@@ -21,18 +21,8 @@ constexpr size_t MAX_NAME = 128;
 
 // Name starting with 'q' (quest states), empty for anything else or if unreadable.
 std::string read_quest_state(uintptr_t chars) {
-    std::string s{};
-    while (s.size() < MAX_NAME) {
-        const auto c = mem::safe_read<char>(chars + s.size());
-        if (!c || (s.empty() && *c != 'q')) {
-            return {};
-        }
-        if (*c == '\0') {
-            return s;
-        }
-        s.push_back(*c);
-    }
-    return {};
+    const auto s = mem::safe_string<char>(chars, MAX_NAME);
+    return s && s->starts_with('q') ? *s : std::string{};
 }
 } // namespace
 

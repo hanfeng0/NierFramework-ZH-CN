@@ -5,7 +5,9 @@
 # panel drawn every frame) and the example + test Lua scripts, then checks the framework log.
 # Exit code 0 = all checks passed.
 # -Yorha: same checks with the framework loaded as a YoRHa Protocol mod by a stand-in host (yorha_host.hpp).
-param([string]$Config = "RelWithDebInfo", [switch]$Yorha)
+# -Yorha -GameExe <NieRAutomata.exe>: the stand-in host also maps the real game (none of its code runs), so the anchors
+#   resolve and the hooks go in. Fails if anything raises an access violation, which that host reports as a crash.
+param([string]$Config = "RelWithDebInfo", [switch]$Yorha, [string]$GameExe = "")
 
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
@@ -18,6 +20,14 @@ if ($Yorha) {
     $install = Join-Path $root "build\yorha\$Config"
     $dll = Join-Path $install "nams\mods\nierframework\nierframework.dll"
     $fw = Join-Path $install "nierframework"
+    if ($GameExe) {
+        $source = Split-Path $dll
+        $install = Join-Path $root "build\yorha-game\$Config" # its own folder: can run next to the other tests
+        $dll = Join-Path $install "nams\mods\nierframework\nierframework.dll"
+        $fw = Join-Path $install "nierframework"
+        New-Item -ItemType Directory -Force (Split-Path $dll) | Out-Null
+        Copy-Item (Join-Path $source "*") (Split-Path $dll) -Force
+    }
 }
 
 if (!(Test-Path $exe) -or !(Test-Path $dll)) { Write-Host "Build first ($Config)"; exit 2 }
@@ -37,6 +47,7 @@ foreach ($plugin in @("build\examples\example_plugin\$Config\example_plugin.dll"
 
 $arguments = "`"$dll`""
 if ($Yorha) { $arguments += " --yorha" }
+if ($Yorha -and $GameExe) { $arguments += " `"$GameExe`"" }
 $p = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $bin -PassThru -Wait -NoNewWindow
 $log = Get-Content (Join-Path $fw "log.txt") -Raw
 
@@ -147,6 +158,18 @@ if ($Yorha) {
         "SMOKETEST settings change\s+enabled\s+false\s+table =\s+false",
         "SMOKETEST settings change\s+distance\s+2\.0\s+table =\s+2\.0",
         "SMOKETEST settings change\s+side\s+left\s+table =\s+left",
+        "SMOKETEST settings button"
+    )
+}
+if ($Yorha -and $GameExe) {
+    # The test scripts' other lines describe a process without the game.
+    $required = @(
+        "Game module: NieRAutomata\.exe",
+        "\[Anchor\] Done: \d+/\d+ OK",
+        "\[Anchor\] OK\s+vtable Pl0000",
+        "\[Hook\] ControllerUpdate: inline hook at .* OK",
+        "\[Hook\] PodMove: inline hook at .* OK",
+        "\[GameThread\] tick source: None -> Host",
         "SMOKETEST settings button"
     )
 }

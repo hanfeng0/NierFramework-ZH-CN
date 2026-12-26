@@ -31,7 +31,9 @@ inline const void* get_service(uint32_t id, uint32_t version) {
     return id == abi::MOD_MENU_SERVICE && version == abi::MOD_MENU_VERSION ? &g_menu : nullptr;
 }
 
-inline bool start(HMODULE framework, const char* mod_dir) {
+// game_exe: mapped (sections only, none of its code runs) as the game's module, so the anchors resolve and the hooks go
+// in like in the real host. nullptr = a module without any anchor.
+inline bool start(HMODULE framework, const char* mod_dir, const wchar_t* game_exe) {
     using Entry = const abi::PluginApi* (*)(const abi::HostApi*);
     const auto entry = reinterpret_cast<Entry>(GetProcAddress(framework, "nams_plugin_entry"));
     if (entry == nullptr) {
@@ -55,7 +57,12 @@ inline bool start(HMODULE framework, const char* mod_dir) {
     host.size = sizeof(host);
     host.version = abi::CORE_VERSION;
     host.interface_version = abi::INTERFACE_VERSION;
-    host.game_base = reinterpret_cast<uintptr_t>(LoadLibraryW(L"version.dll")); // any module that is not the exe
+    host.game_base = reinterpret_cast<uintptr_t>(
+        game_exe != nullptr ? LoadLibraryExW(game_exe, nullptr, DONT_RESOLVE_DLL_REFERENCES) : LoadLibraryW(L"version.dll"));
+    if (host.game_base == 0) {
+        std::printf("FAIL: could not map the game module\n");
+        return false;
+    }
     host.mod_info = &info;
     host.get_service = &get_service;
     host.host_version = "smoke-test";

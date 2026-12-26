@@ -1,6 +1,8 @@
 // Ported from AutomataMP (https://github.com/praydog/AutomataMP)
 // MIT License, Copyright (c) 2022 praydog. See THIRD_PARTY_NOTICES.md.
 
+#include <vector>
+
 #include "core/Addresses.hpp"
 #include "core/Memory.hpp"
 
@@ -74,12 +76,12 @@ void EntityList::for_each(const std::function<bool(const Entry&)>& fn) {
         return;
     }
 
-    for (uint64_t i = 0; i < *cap; ++i) {
-        const auto entry = mem::safe_read<Entry>(*table + i * sizeof(Entry));
-        if (!entry) {
-            return; // table became unreadable
-        }
-        if (entry->entity != 0 && !fn(*entry)) {
+    std::vector<Entry> all(*cap); // one copy: a checked read per entry is a system call each
+    if (!mem::safe_copy(all.data(), reinterpret_cast<const void*>(*table), all.size() * sizeof(Entry))) {
+        return;
+    }
+    for (const auto& entry : all) {
+        if (entry.entity != 0 && !fn(entry)) {
             return;
         }
     }

@@ -5,15 +5,10 @@
 #include "Memory.hpp"
 
 namespace nierfw::mem {
-// No C++ objects with destructors in here: required for __try/__except.
+// The kernel does the copy and reports bad memory as an error. Touching it here under SEH would raise an exception first,
+// and a host that watches the process (YoRHa Protocol) reports every access violation as a crash, handled or not.
 bool safe_copy(void* dst, const void* src, size_t size) noexcept {
-    __try {
-        std::memcpy(dst, src, size);
-        return true;
-    } __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION || GetExceptionCode() == EXCEPTION_GUARD_PAGE ? EXCEPTION_EXECUTE_HANDLER
-                                                                                                               : EXCEPTION_CONTINUE_SEARCH) {
-        return false;
-    }
+    return ReadProcessMemory(GetCurrentProcess(), src, dst, size, nullptr) != FALSE;
 }
 
 std::optional<SectionInfo> section_of(uintptr_t module_base, uintptr_t address) {
