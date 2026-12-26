@@ -8,6 +8,7 @@ namespace nierfw::core::game_thread {
 enum class TickSource {
     None,       // not determined yet / no reliable game thread found
     GameUpdate, // the GameUpdate anchor (mid hook) fires steadily on one thread
+    Host,       // a mod loader hosts the game and GameUpdate doesn't qualify: the loader's own update callback
     Present,    // GameUpdate doesn't qualify, but entities spawn on the render thread -> render = game thread
 };
 
@@ -24,6 +25,10 @@ struct Stats {
 
 // Installs the GameUpdate mid hook and the EntitySpawn inline hook (anchors must be resolved).
 void install_hooks();
+
+// Called by the mod loader hosting the game (core::game_module::host) on its game logic task, before the update.
+// Used as the tick only when the GameUpdate hook doesn't fire there.
+void on_host_update();
 
 // Called once per frame from the Present hook (render thread): rates, tick-source decision, Present ticks.
 void on_present();

@@ -4,7 +4,27 @@
 #   folder (<mod>/nierframework/autorun/*.lua); their nierframework/ contents are copied too
 # - config.ini is only copied if the game folder doesn't have one yet (keeps user edits)
 
-file(COPY_FILE "${DLL}" "${DST}/dinput8.dll" ONLY_IF_DIFFERENT)
+# - YORHA (optional): folder of the YoRHa Protocol mod, copied to nams/mods/nierframework/ instead of dinput8.dll
+if(YORHA)
+    file(MAKE_DIRECTORY "${DST}/nams/mods/nierframework")
+    foreach(_f nierframework.dll mod.toml)
+        file(COPY_FILE "${YORHA}/${_f}" "${DST}/nams/mods/nierframework/${_f}" ONLY_IF_DIFFERENT)
+    endforeach()
+else()
+    # YoRHa Protocol may have put its own dinput8.dll there: never replace a file that isn't ours.
+    set(_ours TRUE)
+    if(EXISTS "${DST}/dinput8.dll")
+        file(STRINGS "${DST}/dinput8.dll" _mark REGEX "NierFramework" LIMIT_COUNT 1)
+        if(NOT _mark)
+            set(_ours FALSE)
+        endif()
+    endif()
+    if(_ours)
+        file(COPY_FILE "${DLL}" "${DST}/dinput8.dll" ONLY_IF_DIFFERENT)
+    else()
+        message(WARNING "${DST}/dinput8.dll belongs to another mod loader: not replaced. For YoRHa Protocol configure with -DNIERFW_DEPLOY_YORHA=ON")
+    endif()
+endif()
 
 file(MAKE_DIRECTORY "${DST}/nierframework/autorun")
 file(GLOB _scripts "${SRC}/autorun/*")

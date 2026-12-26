@@ -4,7 +4,8 @@
 # Runs nierfw-smoketest.exe (real window + D3D11 swapchain) with dinput8.dll loaded, UiSelfTest=1 (every
 # panel drawn every frame) and the example + test Lua scripts, then checks the framework log.
 # Exit code 0 = all checks passed.
-param([string]$Config = "RelWithDebInfo")
+# -Yorha: same checks with the framework loaded as a YoRHa Protocol mod by a stand-in host (yorha_host.hpp).
+param([string]$Config = "RelWithDebInfo", [switch]$Yorha)
 
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
@@ -12,6 +13,12 @@ $bin = Join-Path $root "build\$Config"
 $exe = Join-Path $bin "nierfw-smoketest.exe"
 $dll = Join-Path $root "build\src\$Config\dinput8.dll"
 $fw = Join-Path $bin "nierframework"
+if ($Yorha) {
+    # The mod folder decides where nierframework/ is: <install>/nams/mods/nierframework -> <install>
+    $install = Join-Path $root "build\yorha\$Config"
+    $dll = Join-Path $install "nams\mods\nierframework\nierframework.dll"
+    $fw = Join-Path $install "nierframework"
+}
 
 if (!(Test-Path $exe) -or !(Test-Path $dll)) { Write-Host "Build first ($Config)"; exit 2 }
 
@@ -28,7 +35,9 @@ foreach ($plugin in @("build\examples\example_plugin\$Config\example_plugin.dll"
 }
 "[General]`r`nConsole=0`r`nLogLevel=1`r`n[Debug]`r`nUiSelfTest=1`r`nForcePresentTick=1`r`nMenuOpenOnStart=1`r`n[Memory]`r`nLimitBreak=1`r`n" | Set-Content -Encoding ascii (Join-Path $fw "config.ini")
 
-$p = Start-Process -FilePath $exe -ArgumentList "`"$dll`"" -WorkingDirectory $bin -PassThru -Wait -NoNewWindow
+$arguments = "`"$dll`""
+if ($Yorha) { $arguments += " --yorha" }
+$p = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $bin -PassThru -Wait -NoNewWindow
 $log = Get-Content (Join-Path $fw "log.txt") -Raw
 
 $failed = 0
@@ -36,7 +45,7 @@ function Check([string]$what, [bool]$ok) {
     if ($ok) { Write-Host "  PASS  $what" } else { Write-Host "  FAIL  $what"; $script:failed++ }
 }
 
-Write-Host "Smoke test ($Config)"
+Write-Host "Smoke test ($Config$(if ($Yorha) { ', YoRHa Protocol mod' }))"
 Check "smoketest.exe exit code 0 (presents/resize/dinput)" ($p.ExitCode -eq 0)
 
 # Lines that must be present (regex)
@@ -108,12 +117,37 @@ $required = @(
 )
 $required += @(
     "\[Plugin\] Loaded example_plugin\.dll",
-    "\[example_plugin\] initialized \(API 1\.6",
+    "\[example_plugin\] initialized \(API 1\.7",
     "\[example_plugin\] on_update ticks=5 game_thread=1",
     "\[example_plugin\] drew UI",
     "\[Plugin\] Loaded crash_plugin\.dll",
     "\[Plugin\] on_update callback #\d+ crashed \(SEH exception\) and was removed"
 )
+$required += @(
+    "SMOKETEST settings add =\s+true\s+nil",
+    "SMOKETEST settings bad cards rejected =\s+true\s+true\s+true\s+true\s+true",
+    "SMOKETEST settings saved count =\s+5",
+    "SMOKETEST category speed =\s+nil\s+unavailable rejected =\s+true",
+    "SMOKETEST motion load =\s+nil\s+string",
+    "SMOKETEST motion file =\s+pl0000_0009\s+61",
+    "SMOKETEST motion rules =\s+2\s+true\s+false\s+1\s+bad args rejected =\s+true\s+true",
+    "SMOKETEST camera overrides frozen =\s+true\s+bad args rejected =\s+true\s+true\s+true\s+true",
+    "SMOKETEST camera overrides cleared =\s+true\s+flag confirmed =\s+true\s+false"
+)
+if ($Yorha) {
+    # The logic runs on the host's worker threads, so the tick must come from its update callback.
+    $required = $required | Where-Object { $_ -notmatch "None -> Present" }
+    $required += @(
+        "Running as a mod of YoRHa Protocol smoke-test",
+        "Game module: version\.dll",
+        "\[GameThread\] tick source: None -> Host",
+        "\[YoRHa\] 'Smoke settings' added to the Mod Menu \(5 options\)",
+        "SMOKETEST settings change\s+enabled\s+false\s+table =\s+false",
+        "SMOKETEST settings change\s+distance\s+2\.0\s+table =\s+2\.0",
+        "SMOKETEST settings change\s+side\s+left\s+table =\s+left",
+        "SMOKETEST settings button"
+    )
+}
 foreach ($r in $required) { Check "log has /$r/" ($log -match $r) }
 
 # Lines that must never appear

@@ -45,9 +45,16 @@ std::optional<float> effective_speed(uint32_t category);
 // The game keeps the value (it only writes category 0 through a rarely used setter); reset with 1.0.
 bool set_speed(float value);
 
+// Speed of ONE category, without touching the others (the manager multiplies it in after the cascade, +0x14BFF0; the
+// game's setter +0x14C240 never writes it). 1.0 = normal. Categories: nier.enums.speed / sdk::enums::speed.
+// TODO(reversing): validate live which objects follow each category and whether anything else writes this field.
+std::optional<float> category_speed(uint32_t category);
+bool set_category_speed(uint32_t category, float value); // same rules as set_speed
+
 // Bits whose meaning was observed live (one recording each, build 0x6AC89519). Not exhaustive.
 namespace known {
 inline constexpr uint32_t STP_LOADING = 176; // STP: set during a fast-travel load (with is_loading)
+inline constexpr uint32_t STA_EVENT = 1;      // STA: from code, the camera setters (+0x728C70...) ignore requests while it is set
 inline constexpr uint32_t GAME_TALKING = 24; // GAME: set while talking to an NPC
 } // namespace known
 } // namespace nierfw::sdk::game

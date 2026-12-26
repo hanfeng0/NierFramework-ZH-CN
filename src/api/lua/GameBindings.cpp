@@ -123,6 +123,22 @@ void bind_game(sol::state& lua, sol::table nier) {
     game["get_character_speed"] = game["get_speed"];
     game["set_character_speed"] = game["set_speed"];
 
+    // nier.game.set_category_speed(nier.enums.speed.ENEMY, 0.5) -- game thread; only that category, 1.0 = normal
+    game["get_category_speed"] = [](uint32_t category) -> sol::optional<float> {
+        const auto v = sdk::game::category_speed(category);
+        return v ? sol::optional<float>{*v} : sol::nullopt;
+    };
+    game["set_category_speed"] = [](uint32_t category, float value) {
+        constexpr auto fn = "nier.game.set_category_speed";
+        require_game_thread(fn);
+        if (!(value >= sdk::game::MIN_SPEED && value <= sdk::game::MAX_SPEED)) {
+            throw sol::error{std::format("{}: value must be between {} and {}", fn, sdk::game::MIN_SPEED, sdk::game::MAX_SPEED)};
+        }
+        if (!sdk::game::set_category_speed(category, value)) {
+            throw sol::error{std::format("{}: unknown category (use nier.enums.speed) or speed manager unavailable", fn)};
+        }
+    };
+
     // nier.game.flag("STP", 176) or nier.game.flag(nier.enums.flag.LOADING) -> boolean (nil if unavailable / out of range)
     game["flag"] = [](sol::object group, sol::optional<uint32_t> bit) -> sol::optional<bool> {
         const auto [g, b] = flag_args("nier.game.flag", group, bit);

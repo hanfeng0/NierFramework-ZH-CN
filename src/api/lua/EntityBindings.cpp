@@ -21,6 +21,7 @@
 
 #include "EntityBindings.hpp"
 #include "LuaUtil.hpp"
+#include "MotionBindings.hpp"
 
 namespace nierfw::lua {
 namespace {
@@ -237,24 +238,7 @@ void bind_entities(sol::state& lua, sol::table nier) {
         // keeps running and may replace it right away (use set_action / block inputs for longer poses).
         "play_motion", [](const LuaEntity& e, sol::object motion, sol::optional<float> blend) {
             require_game_thread("entity:play_motion");
-            uint32_t number{};
-            if (motion.is<int64_t>()) {
-                const auto n = motion.as<int64_t>();
-                if (n < 0 || n > 0xFFFF) {
-                    throw sol::error{"entity:play_motion: motion number must be 0..0xFFFF"};
-                }
-                number = static_cast<uint32_t>(n);
-            } else if (motion.is<std::string>()) {
-                const auto text = motion.as<std::string>();
-                const auto ok = !text.empty() && text.size() <= 4 &&
-                                text.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos;
-                if (!ok) {
-                    throw sol::error{"entity:play_motion: motion must be 1..4 hex digits, e.g. \"0100\""};
-                }
-                number = static_cast<uint32_t>(std::stoul(text, nullptr, 16));
-            } else {
-                throw sol::error{"entity:play_motion: motion must be a hex string (\"0100\") or a number"};
-            }
+            const auto number = motion_number("entity:play_motion", motion);
             const float seconds = blend.value_or(0.2f);
             if (!std::isfinite(seconds) || seconds < 0.0f || seconds > 10.0f) {
                 throw sol::error{"entity:play_motion: blend must be 0..10 seconds"};

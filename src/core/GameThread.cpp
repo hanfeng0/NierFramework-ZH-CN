@@ -1,6 +1,7 @@
 #include <atomic>
 #include <chrono>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 #include <Windows.h>
@@ -10,6 +11,7 @@
 #include "Addresses.hpp"
 #include "Config.hpp"
 #include "EventBus.hpp"
+#include "GameModule.hpp"
 #include "HookManager.hpp"
 #include "Memory.hpp"
 #include "sdk/Entity.hpp"
@@ -24,14 +26,14 @@ using Clock = std::chrono::steady_clock;
 constexpr double MIN_UPDATE_RATE = 10.0; // ticks/s for GameUpdate to qualify as the game tick
 constexpr auto WINDOW = std::chrono::seconds{1};
 
-std::atomic<uint64_t> g_updates{0}, g_presents{0}, g_spawns{0};
+std::atomic<uint64_t> g_updates{0}, g_host_updates{0}, g_presents{0}, g_spawns{0};
 std::atomic<uint32_t> g_update_tid{0}, g_spawn_tid{0}, g_present_tid{0};
 std::atomic_bool g_update_tid_stable{true};
 std::atomic<TickSource> g_source{TickSource::None};
 std::atomic<uint32_t> g_game_tid{0};
 
 std::mutex g_stats_mutex{};
-double g_update_rate{}, g_present_rate{};
+double g_update_rate{}, g_host_rate{}, g_present_rate{};
 
 safetyhook::InlineHook* g_spawn_hook{};
 safetyhook::InlineHook* g_index_hook{};
@@ -71,6 +73,7 @@ void on_game_update(safetyhook::Context&) {
     ++g_updates;
 
     if (g_source.load(std::memory_order_relaxed) == TickSource::GameUpdate) {
+        g_game_tid = tid; // a hosted game may move its logic between worker threads from one tick to the next
         game_tick();
     }
 }
@@ -121,17 +124,22 @@ uintptr_t entity_spawn_hook(uintptr_t self, uintptr_t params) {
 }
 
 void decide_source() {
-    const auto update_rate = [] {
+    const auto [update_rate, host_rate] = [] {
         std::scoped_lock _{g_stats_mutex};
-        return g_update_rate;
+        return std::pair{g_update_rate, g_host_rate};
     }();
+    const bool hosted = game_module::host() != nullptr;
 
     TickSource source = TickSource::None;
     uint32_t game_tid = 0;
 
-    if (update_rate >= MIN_UPDATE_RATE && g_update_tid_stable) {
+    // Under a host the logic task runs on one worker at a time, not always the same one: any thread qualifies.
+    if (update_rate >= MIN_UPDATE_RATE && (g_update_tid_stable || hosted)) {
         source = TickSource::GameUpdate;
         game_tid = g_update_tid;
+    } else if (hosted && host_rate >= MIN_UPDATE_RATE) {
+        source = TickSource::Host;
+        game_tid = g_game_tid; // set by on_host_update
     } else if (g_spawn_tid != 0 && g_spawn_tid == g_present_tid) {
         source = TickSource::Present;
         game_tid = g_present_tid;
@@ -155,6 +163,8 @@ const char* to_string(TickSource s) {
     switch (s) {
     case TickSource::GameUpdate:
         return "GameUpdate";
+    case TickSource::Host:
+        return "Host";
     case TickSource::Present:
         return "Present";
     default:
@@ -207,9 +217,17 @@ void install_hooks() {
     }
 }
 
+void on_host_update() {
+    ++g_host_updates;
+    if (g_source.load(std::memory_order_relaxed) == TickSource::Host) {
+        g_game_tid = GetCurrentThreadId();
+        game_tick();
+    }
+}
+
 void on_present() {
     static auto window_start = Clock::now();
-    static uint64_t window_updates = 0, window_presents = 0;
+    static uint64_t window_updates = 0, window_host = 0, window_presents = 0;
 
     g_present_tid = GetCurrentThreadId();
     ++g_presents;
@@ -227,9 +245,11 @@ void on_present() {
     {
         std::scoped_lock _{g_stats_mutex};
         g_update_rate = static_cast<double>(g_updates - window_updates) / secs;
+        g_host_rate = static_cast<double>(g_host_updates - window_host) / secs;
         g_present_rate = static_cast<double>(g_presents - window_presents) / secs;
     }
     window_updates = g_updates;
+    window_host = g_host_updates;
     window_presents = g_presents;
     window_start = now;
 

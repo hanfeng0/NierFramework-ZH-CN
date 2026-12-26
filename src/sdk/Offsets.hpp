@@ -223,7 +223,24 @@ inline constexpr uint32_t mode = 0x390;            // int32 state switched on by
 inline constexpr uint32_t desired_distance = 0x3B0; // float, rewritten every frame (3.8 idle, 4.6-6.4 moving/combat). Live
 inline constexpr uint32_t pitch = 0x3F0;           // float radians (~0 .. -1.29). Live
 inline constexpr uint32_t yaw = 0x3F4;             // float radians, wrapped to [-pi, pi]. Live
+inline constexpr uint32_t fov = 0x188;             // float radians used for this frame (the fov override is copied here)
 inline constexpr uint32_t collision_push = 0x550;  // float desired - actual distance (walls). Live
+
+// Timed overrides of the game itself: {value, seconds left}. The game's setters are two stores each (fov +0x728D10,
+// distance +0x728CF0, target +0x728C70, freeze +0x728DD4); +0x722430 counts every timer down in seconds (frames / 60) and
+// the mode updates (e.g. +0x72B1D0) use the value while its timer is > 0. Read from the code of build 0x6AC89519.
+// TODO(reversing): validate live (units on screen, camera modes other than NORMAL).
+inline constexpr uint32_t freeze_timer = 0x8440;    // > 0: the update only repeats the last camera
+inline constexpr uint32_t position_timer = 0x8490;
+inline constexpr uint32_t position_value = 0x84A0;  // Vector3f -> position_copy1; the game's setter does nothing during events
+inline constexpr uint32_t target_timer = 0x84B0;
+inline constexpr uint32_t target_value = 0x84C0;    // Vector3f -> target_copy1; same rule
+inline constexpr uint32_t fov_value = 0x84F0;       // float radians -> fov
+inline constexpr uint32_t fov_timer = 0x84F4;
+inline constexpr uint32_t distance_value = 0x84F8;  // float -> desired_distance
+inline constexpr uint32_t distance_timer = 0x84FC;
+inline constexpr uint32_t rotation_value = 0x850C;  // float pitch, float yaw (radians) -> pitch, yaw
+inline constexpr uint32_t rotation_timer = 0x8514;
 } // namespace cCameraGame
 
 // Player HUD controller: global object (addresses::pl_hud_ctrl). NierFramework reversing, build

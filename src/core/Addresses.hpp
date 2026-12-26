@@ -52,6 +52,7 @@ inline core::Anchor* resource_size{};     // uint32(ResourceSet*, const char* na
 inline core::Anchor* model_entry{};       // ModelEntry*(int model_id) -- the loader's entry (+0x38 = the .dat once loaded)
 inline core::Anchor* resource_index{};    // int(ResourceSet*, const char* name) -- index of a file of a loaded dat by name, -1 if missing
 inline core::Anchor* motion_play{};  // int(MotionUnit*, const char* "0002", int, float blend, float, uint32 flags, float, float)
+inline core::Anchor* motion_find{};  // Mot*(MotionUnit*, const char* "0002") -- a motion of the entity by number, nullptr if missing
 inline core::Anchor* behavior_set_action{}; // void(Behavior*, int action, int sub, int a3, int a4) -- base impl of vtable slot 0x90
 inline core::Anchor* player_create_weapons{}; // void(Pl0000* this) -- rebuilds the weapon entities from PlayerWeapons
 inline core::Anchor* save_data{};         // SaveData** (global pointer): weapons / Pod programs / chips tables

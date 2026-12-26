@@ -1,0 +1,6 @@
+id = "nierframework"
+display_name = "NierFramework"
+version = "@NIERFW_VERSION@"
+author = "Gustavo Fuzer"
+plugin = "nierframework.dll"
+issues_url = "https://www.nexusmods.com/nierautomata/mods/858"

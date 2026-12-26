@@ -70,6 +70,24 @@ void set_script_subject(uint32_t entity_handle);
 void clear_script_subject();
 uint32_t script_subject(); // the requested handle (0 = none)
 
+// The game's own timed camera overrides, kept alive every update while set (any thread). Unlike the offset, they go
+// through the game's camera code (smoothing, collision). All cleared when scripts are reloaded; paused while loading, and
+// Position / LookAt also during events, as in the game's own setters. A Position or LookAt replaces the script offset.
+// TODO(reversing): validate live.
+enum class Override : uint32_t {
+    Fov,      // x = radians
+    Distance, // x = meters
+    Position, // world point of the camera
+    LookAt,   // world point it looks at
+    Rotation, // x = pitch, y = yaw, radians
+    Freeze,   // no value: the camera stays where it is
+    Count,
+};
+void set_override(Override o, float x = 0.0f, float y = 0.0f, float z = 0.0f);
+void clear_override(Override o);
+bool has_override(Override o);
+void clear_overrides();
+
 // Call from the render thread once per frame (updates the call rate).
 void on_present();
 

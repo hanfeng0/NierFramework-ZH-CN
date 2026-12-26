@@ -10,6 +10,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include "GameModule.hpp"
 #include "HookManager.hpp"
 
 #include "InputHooks.hpp"
@@ -235,7 +236,7 @@ int first_connected_gamepad() {
 }
 
 void install_hooks() {
-    const auto exe = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto exe = game_module::base();
     const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(exe + reinterpret_cast<const IMAGE_DOS_HEADER*>(exe)->e_lfanew);
     g_game_begin = exe;
     g_game_end = exe + nt->OptionalHeader.SizeOfImage;

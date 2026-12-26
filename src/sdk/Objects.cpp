@@ -4,6 +4,7 @@
 #include <Windows.h>
 
 #include "core/Addresses.hpp"
+#include "core/GameModule.hpp"
 #include "core/GameThread.hpp"
 #include "core/Memory.hpp"
 #include "EntityList.hpp"
@@ -83,7 +84,7 @@ bool set_action(uintptr_t behavior, const Action& action) {
     // Virtual call through the object's own vtable (subclass overrides matter); the slot must point into game code.
     const auto vtable = mem::safe_read<uintptr_t>(behavior);
     const auto fn = vtable ? mem::safe_read<uintptr_t>(*vtable + offsets::Behavior::set_action_slot) : std::nullopt;
-    const auto exe = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto exe = core::game_module::base();
     const auto section = fn ? mem::section_of(exe, *fn) : std::nullopt;
     if (!section || !section->executable) {
         return false;

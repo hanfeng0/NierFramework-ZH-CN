@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <map>
 #include <string>
 
@@ -29,6 +30,32 @@ float clamp_finite(float v, float lo, float hi, float fallback) {
 std::map<std::string, core::camera::Offset> g_offsets{};
 std::string g_focus_owner{}; // script that set the focus; another script's clear_focus does not remove it
 std::string g_subject_owner{}; // same rule for the subject
+std::map<core::camera::Override, std::string> g_override_owners{}; // and for each of the game's overrides
+
+constexpr float RADIANS = 3.14159265f / 180.0f;
+
+void own_override(core::camera::Override o, float x = 0.0f, float y = 0.0f, float z = 0.0f) {
+    core::camera::set_override(o, x, y, z);
+    g_override_owners[o] = current_script_name();
+}
+
+// clear_* function for one override: only the script that set it (last) removes it.
+auto override_clearer(core::camera::Override o) {
+    return [o] {
+        const auto it = g_override_owners.find(o);
+        if (it != g_override_owners.end() && it->second == current_script_name()) {
+            core::camera::clear_override(o);
+            g_override_owners.erase(it);
+        }
+    };
+}
+
+float in_range(const char* fn, float v, float lo, float hi) {
+    if (!(v >= lo && v <= hi)) {
+        throw sol::error{std::format("{}: value must be between {} and {}", fn, lo, hi)};
+    }
+    return v;
+}
 
 void apply_offsets() {
     if (g_offsets.empty()) {
@@ -57,11 +84,12 @@ void bind_camera(sol::state& lua, sol::table nier) {
     g_offsets.clear();
     g_focus_owner.clear();
     g_subject_owner.clear();
+    g_override_owners.clear();
     auto camera = lua.create_table();
     nier["camera"] = camera;
 
     // Snapshot of the game camera (what the game computed this frame), or nil if unavailable.
-    // { position = {x,y,z}, target = {x,y,z}, distance, desired_distance, pitch, yaw, mode }
+    // { position = {x,y,z}, target = {x,y,z}, distance, desired_distance, pitch, yaw, mode, fov (degrees) }
     camera["get"] = [](sol::this_state ts) -> sol::object {
         sol::state_view lua{ts};
         if (addresses::camera_game == nullptr || !addresses::camera_game->ok()) {
@@ -88,6 +116,9 @@ void bind_camera(sol::state& lua, sol::table nier) {
         t["pitch"] = *pitch;
         t["yaw"] = *yaw;
         t["mode"] = *mode;
+        if (const auto fov = mem::safe_read<float>(cam + off::fov); fov && std::isfinite(*fov)) {
+            t["fov"] = *fov / RADIANS;
+        }
         return t;
     };
 
@@ -183,6 +214,41 @@ void bind_camera(sol::state& lua, sol::table nier) {
         }
         return LuaEntity{h};
     };
+
+    // The game's own timed overrides, held until cleared (core/CameraHook, enum Override). One owner each, like the focus.
+    using core::camera::Override;
+    // nier.camera.set_fov(degrees)
+    camera["set_fov"] = [](float degrees) { own_override(Override::Fov, in_range("nier.camera.set_fov", degrees, 5.0f, 150.0f) * RADIANS); };
+    camera["clear_fov"] = override_clearer(Override::Fov);
+    // nier.camera.set_distance(meters): the distance the game aims for (walls still push the camera closer)
+    camera["set_distance"] = [](float meters) { own_override(Override::Distance, in_range("nier.camera.set_distance", meters, 0.1f, 100.0f)); };
+    camera["clear_distance"] = override_clearer(Override::Distance);
+    // nier.camera.set_position(x, y, z) / set_look_at(x, y, z): place the camera / choose the point it looks at
+    camera["set_position"] = [](float x, float y, float z) {
+        require_finite("nier.camera.set_position", x, y, z);
+        own_override(Override::Position, x, y, z);
+    };
+    camera["clear_position"] = override_clearer(Override::Position);
+    camera["set_look_at"] = [](float x, float y, float z) {
+        require_finite("nier.camera.set_look_at", x, y, z);
+        own_override(Override::LookAt, x, y, z);
+    };
+    camera["clear_look_at"] = override_clearer(Override::LookAt);
+    // nier.camera.set_rotation(pitch, yaw): radians, the same values as get().pitch / get().yaw
+    camera["set_rotation"] = [](float pitch, float yaw) {
+        require_finite("nier.camera.set_rotation", pitch, yaw, 0.0f);
+        own_override(Override::Rotation, in_range("nier.camera.set_rotation", pitch, -1.5f, 1.5f), std::remainder(yaw, 360.0f * RADIANS));
+    };
+    camera["clear_rotation"] = override_clearer(Override::Rotation);
+    // nier.camera.set_frozen(on): the camera stays where it is while the game goes on
+    camera["set_frozen"] = [](bool on) {
+        if (on) {
+            own_override(Override::Freeze);
+        } else {
+            override_clearer(Override::Freeze)();
+        }
+    };
+    camera["is_frozen"] = [] { return core::camera::has_override(Override::Freeze); };
 
     // "active", "paused: <reason>", "overridden by the Camera tab", "idle" (no offset) or "unavailable"
     camera["status"] = []() -> std::string {

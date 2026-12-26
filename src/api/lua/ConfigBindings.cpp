@@ -98,6 +98,49 @@ bool apply(sol::table into, const std::string& key, const std::string& value, so
 }
 } // namespace
 
+bool config_load(const std::string& name, sol::table settings, sol::state_view lua) {
+    std::ifstream in{config_path(name)};
+    if (!in) {
+        return false;
+    }
+    std::string line{};
+    while (std::getline(in, line)) {
+        const auto t = trim(line);
+        const auto eq = t.find('=');
+        if (t.empty() || t[0] == '#' || eq == std::string::npos) {
+            continue;
+        }
+        apply(settings, trim(std::string_view{t}.substr(0, eq)), trim(std::string_view{t}.substr(eq + 1)), lua);
+    }
+    return true;
+}
+
+std::optional<std::string> config_save(const std::string& name, const sol::table& settings) {
+    const auto path = config_path(name);
+    std::vector<std::string> lines{};
+    flatten(settings, "", lines, 0);
+
+    auto tmp = path;
+    tmp += ".tmp";
+    {
+        std::ofstream out{tmp, std::ios::trunc};
+        out << "# " << name << " settings (nier.config)\n";
+        for (const auto& l : lines) {
+            out << l << '\n';
+        }
+        if (!out) {
+            return std::format("cannot write {}", paths::to_utf8(tmp));
+        }
+    }
+    std::error_code ec{};
+    std::filesystem::rename(tmp, path, ec); // replaces: a crash mid-write never leaves a half file
+    if (ec) {
+        spdlog::warn("[Lua] nier.config.save({}): {}", name, ec.message());
+        return ec.message();
+    }
+    return std::nullopt;
+}
+
 void bind_config(sol::state& lua, sol::table nier) {
     auto config = lua.create_table();
     nier["config"] = config;
@@ -105,49 +148,13 @@ void bind_config(sol::state& lua, sol::table nier) {
     // nier.config.load(name, settings) -> true if the file exists. Fills `settings` (your table with the default
     // values) from nierframework/<name>.cfg: only keys that already exist in it are read, converted to the type of
     // their default; unknown keys and bad values are ignored. Nested tables use dotted keys ("idle.distance=0.9").
-    config["load"] = [](const std::string& name, sol::table settings, sol::this_state ts) {
-        std::ifstream in{config_path(name)};
-        if (!in) {
-            return false;
-        }
-        std::string line{};
-        while (std::getline(in, line)) {
-            const auto t = trim(line);
-            const auto eq = t.find('=');
-            if (t.empty() || t[0] == '#' || eq == std::string::npos) {
-                continue;
-            }
-            apply(settings, trim(std::string_view{t}.substr(0, eq)), trim(std::string_view{t}.substr(eq + 1)), ts);
-        }
-        return true;
-    };
+    config["load"] = [](const std::string& name, sol::table settings, sol::this_state ts) { return config_load(name, settings, ts); };
 
     // nier.config.save(name, settings) -> true, or false + error message. Writes every boolean / number / string field
     // of `settings` (nested tables as dotted keys) to nierframework/<name>.cfg, replacing the file.
     config["save"] = [](const std::string& name, sol::table settings) -> std::tuple<bool, sol::optional<std::string>> {
-        const auto path = config_path(name);
-        std::vector<std::string> lines{};
-        flatten(settings, "", lines, 0);
-
-        auto tmp = path;
-        tmp += ".tmp";
-        {
-            std::ofstream out{tmp, std::ios::trunc};
-            out << "# " << name << " settings (nier.config)\n";
-            for (const auto& l : lines) {
-                out << l << '\n';
-            }
-            if (!out) {
-                return {false, std::format("cannot write {}", paths::to_utf8(tmp))};
-            }
-        }
-        std::error_code ec{};
-        std::filesystem::rename(tmp, path, ec); // replaces: a crash mid-write never leaves a half file
-        if (ec) {
-            spdlog::warn("[Lua] nier.config.save({}): {}", name, ec.message());
-            return {false, ec.message()};
-        }
-        return {true, sol::nullopt};
+        const auto error = config_save(name, settings);
+        return {!error, error ? sol::optional<std::string>{*error} : sol::nullopt};
     };
 
     // Absolute path of the settings file (for scripts that want to show it).

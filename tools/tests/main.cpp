@@ -18,10 +18,12 @@
 #include "core/Gamepad.hpp"
 #include "core/Keys.hpp"
 #include "core/Memory.hpp"
+#include "core/ModSettings.hpp"
 #include "core/ScriptFunctionTable.hpp"
 #include "nierframework/API.h"
 #include "sdk/Enums.hpp"
 #include "sdk/MemoryPools.hpp"
+#include "sdk/MotFile.hpp"
 #include "sdk/Rtti.hpp"
 #include "sdk/ScriptSignature.hpp"
 #include "sdk/Skeleton.hpp"
@@ -216,6 +218,10 @@ void test_enums() {
         {en::ladder, "LAST_STEP_TOP", NIERFW_LADDER_LAST_STEP_TOP},
         {en::camera_mode, "NORMAL", NIERFW_CAMERA_MODE_NORMAL},
         {en::camera_mode, "SIDE_VIEW", NIERFW_CAMERA_MODE_SIDE_VIEW},
+        {en::speed, "SCENE", NIERFW_SPEED_SCENE},
+        {en::speed, "PLAYER", NIERFW_SPEED_PLAYER},
+        {en::speed, "ENEMY", NIERFW_SPEED_ENEMY},
+        {en::speed, "OTHER", NIERFW_SPEED_OTHER},
     };
     for (const auto& p : pairs) {
         bool found = false;
@@ -224,10 +230,84 @@ void test_enums() {
         }
         check(found, p.name);
     }
-    const size_t counted = std::size(en::action) + std::size(en::ladder) + std::size(en::camera_mode);
+    const size_t counted = std::size(en::action) + std::size(en::ladder) + std::size(en::camera_mode) + std::size(en::speed);
     check(counted == std::size(pairs), "every sdk/Enums.hpp value has a NIERFW_ define (update API.h and this test)");
     check(en::name_of(en::action, 59) == std::optional<std::string_view>{"LADDER"}, "enum name lookup");
     check(!en::name_of(en::action, 12345), "enum name lookup of an unknown value");
+}
+
+void test_flags() {
+    namespace en = nierfw::sdk::enums;
+    bool unique = true, in_range = true;
+    for (const auto& a : en::flag) {
+        in_range = in_range && a.bit < (a.group == "STP" ? 256u : (a.group == "STA" ? 128u : 64u));
+        for (const auto& b : en::flag) {
+            unique = unique && (&a == &b || (a.name != b.name && (a.group != b.group || a.bit != b.bit)));
+        }
+    }
+    check(unique, "flags: names and bits are unique");
+    check(in_range, "flags: bits inside their group");
+}
+
+void test_mot_file() {
+    namespace mot = nierfw::sdk::mot;
+    std::vector<uint8_t> f(mot::HEADER_SIZE + 2 * mot::RECORD_SIZE);
+    const auto put = [&](size_t at, auto v) { std::memcpy(f.data() + at, &v, sizeof(v)); };
+    std::memcpy(f.data(), "mot", 4);
+    put(4, mot::VERSION);
+    put(0x0A, uint16_t{61});
+    put(0x0C, uint32_t{mot::HEADER_SIZE});
+    put(0x10, uint32_t{2});
+    std::memcpy(f.data() + 0x18, "pl0000_0009", 11);
+    const auto info = mot::parse(f);
+    check(info && info->name == "pl0000_0009" && info->frames == 61 && info->records == 2, "mot: header");
+    put(0x10, uint32_t{3});
+    check(!mot::parse(f), "mot: records outside the file rejected");
+    put(0x10, uint32_t{0xFFFFFFFF});
+    check(!mot::parse(f), "mot: huge record count rejected");
+    put(0x10, uint32_t{2});
+    put(4, uint32_t{1});
+    check(!mot::parse(f), "mot: other version rejected");
+    check(!mot::parse(std::vector<uint8_t>(8)), "mot: short file rejected");
+}
+
+void test_mod_settings() {
+    namespace ms = nierfw::core::mod_settings;
+    int published = 0;
+    ms::set_publisher([&](ms::Card&) { ++published; });
+    const auto make = [] {
+        std::vector<ms::OptionDesc> d(4);
+        d[0] = {.kind = ms::Kind::Switch, .key = "on", .name = "On", .initial = 1.0f};
+        d[1] = {.kind = ms::Kind::Slider, .key = "x", .name = "X", .min = 0.0f, .max = 2.0f, .step = 0.1f, .initial = 5.0f};
+        d[2] = {.kind = ms::Kind::Choice, .key = "c", .name = "C", .choices = {"a", "b"}};
+        d[3] = {.kind = ms::Kind::Button, .key = "b", .name = "B"};
+        return d;
+    };
+    auto* card = ms::add("a.lua", "A", "", make());
+    check(card != nullptr && published == 1, "settings: a new card is published");
+    check(ms::value(*card->options[1]) == 2.0f, "settings: initial value clamped");
+    check(ms::add("b.lua", "A", "", make()) == nullptr, "settings: duplicate title rejected");
+
+    ms::change(*card->options[1], 0.5f);
+    ms::change(*card->options[1], 0.7f);
+    ms::change(*card->options[0], 1.0f); // unchanged
+    ms::change(*card->options[2], 9.0f);
+    ms::change(*card->options[3], 1.0f);
+    ms::change(*card->options[3], 1.0f);
+    const auto changes = ms::take_changes();
+    check(changes.size() == 4 && changes[0].value == 0.7f && changes[1].value == 1.0f, "settings: changes merged, buttons counted");
+    check(ms::take_changes().empty(), "settings: changes taken once");
+
+    ms::deactivate_all();
+    ms::change(*card->options[0], 0.0f);
+    check(ms::take_changes().empty() && ms::active_cards().empty(), "settings: inactive cards ignore menus");
+    check(ms::add("a.lua", "A", "", make()) == card && published == 1, "settings: a reloaded card is reused");
+    ms::deactivate_all();
+    auto other = make();
+    other.pop_back();
+    check(ms::add("a.lua", "A", "", other) != card && published == 2, "settings: changed options make a new card");
+    ms::deactivate_all();
+    ms::set_publisher({});
 }
 
 // Synthetic MemoryPoolSetup: two roots (one in the first root's instruction order) and three pools.
@@ -393,6 +473,9 @@ int main() {
     test_script_signature();
     test_skeleton_lookup();
     test_enums();
+    test_flags();
+    test_mot_file();
+    test_mod_settings();
     test_memory_pools();
     test_gamepad();
     test_keys();

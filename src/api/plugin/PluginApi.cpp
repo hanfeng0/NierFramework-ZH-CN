@@ -11,11 +11,14 @@
 #include <spdlog/spdlog.h>
 
 #include "core/AnchorResolver.hpp"
+#include "core/CameraHook.hpp"
 #include "core/EventBus.hpp"
+#include "core/GameModule.hpp"
 #include "core/GameThread.hpp"
 #include "core/Memory.hpp"
 #include "core/PodHooks.hpp"
 #include "sdk/EntityList.hpp"
+#include "sdk/GameState.hpp"
 #include "sdk/GameText.hpp"
 #include "sdk/Inventory.hpp"
 #include "sdk/Math.hpp"
@@ -537,6 +540,51 @@ uintptr_t api_entity_get_behavior(uint32_t handle) {
     return behavior_of(handle).value_or(0);
 }
 
+// --- API 1.7 ---
+void set_or_clear(core::camera::Override o, bool on, float x, float y = 0.0f, float z = 0.0f) {
+    if (on && sdk::is_finite(sdk::Vector3f{x, y, z})) {
+        core::camera::set_override(o, x, y, z);
+    } else {
+        core::camera::clear_override(o);
+    }
+}
+
+void api_camera_set_fov(float degrees) {
+    set_or_clear(core::camera::Override::Fov, degrees > 0.0f, std::clamp(degrees, 5.0f, 150.0f) * (3.14159265f / 180.0f));
+}
+
+void api_camera_set_distance(float meters) {
+    set_or_clear(core::camera::Override::Distance, meters > 0.0f, std::clamp(meters, 0.1f, 100.0f));
+}
+
+void api_camera_set_position(const NierFWVec3* p) {
+    set_or_clear(core::camera::Override::Position, p != nullptr, p ? p->x : 0.0f, p ? p->y : 0.0f, p ? p->z : 0.0f);
+}
+
+void api_camera_set_look_at(const NierFWVec3* p) {
+    set_or_clear(core::camera::Override::LookAt, p != nullptr, p ? p->x : 0.0f, p ? p->y : 0.0f, p ? p->z : 0.0f);
+}
+
+void api_camera_set_frozen(bool on) {
+    set_or_clear(core::camera::Override::Freeze, on, 0.0f);
+}
+
+bool api_game_set_category_speed(int32_t category, float speed) {
+    return category >= 0 && sdk::game::set_category_speed(static_cast<uint32_t>(category), speed);
+}
+
+bool api_game_get_category_speed(int32_t category, float* speed) {
+    const auto v = category >= 0 ? sdk::game::category_speed(static_cast<uint32_t>(category)) : std::nullopt;
+    if (v && speed != nullptr) {
+        *speed = *v;
+    }
+    return v.has_value();
+}
+
+uintptr_t api_get_game_base() {
+    return core::game_module::base();
+}
+
 const NierFWFunctions g_functions{
     .size = sizeof(NierFWFunctions),
     .log = &api_log,
@@ -599,6 +647,14 @@ const NierFWFunctions g_functions{
     .spawn = &api_spawn,
     .script_function = &api_script_function,
     .entity_get_behavior = &api_entity_get_behavior,
+    .camera_set_fov = &api_camera_set_fov,
+    .camera_set_distance = &api_camera_set_distance,
+    .camera_set_position = &api_camera_set_position,
+    .camera_set_look_at = &api_camera_set_look_at,
+    .camera_set_frozen = &api_camera_set_frozen,
+    .game_set_category_speed = &api_game_set_category_speed,
+    .game_get_category_speed = &api_game_get_category_speed,
+    .get_game_base = &api_get_game_base,
 };
 } // namespace
 

@@ -15,6 +15,7 @@ endif()
 # ---------------------------------------------------------------------------
 option(NIERFW_WITH_TRITON "Build Triton-backed analysis (AnchorResolver extras + tools/nierfw-analyze)" OFF)
 option(NIERFW_DEPLOY "Copy dinput8.dll + nierframework/ into NIERFW_GAME_DIR after build" ON)
+option(NIERFW_DEPLOY_YORHA "Deploy the YoRHa Protocol mod to NIERFW_GAME_DIR/nams/mods/nierframework instead of dinput8.dll" OFF)
 set(NIERFW_GAME_DIR "C:/Program Files (x86)/Steam/steamapps/common/NieRAutomata"
     CACHE PATH "NieR:Automata install folder (deploy target)")
 
@@ -50,6 +51,7 @@ add_subdirectory(tools/tests)
 # Loader smoke test (runs dinput8.dll outside the game). Not deployed.
 add_executable(nierfw-smoketest tools/smoketest/main.cpp)
 target_link_libraries(nierfw-smoketest PRIVATE d3d11 dxgi)
+target_include_directories(nierfw-smoketest PRIVATE src)
 set_target_properties(nierfw-smoketest PROPERTIES FOLDER tools)
 
 # Editor support: clangd config with our include paths (gitignored).

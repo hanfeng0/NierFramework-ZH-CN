@@ -8,3 +8,5 @@ EXPORTS
     DllRegisterServer   = nierfw_DllRegisterServer   @4 PRIVATE
     DllUnregisterServer = nierfw_DllUnregisterServer @5 PRIVATE
     GetdfDIJoystick     = nierfw_GetdfDIJoystick     @6
+    ; Entry point when loaded as a YoRHa Protocol mod (YorhaHost.cpp)
+    nams_plugin_entry

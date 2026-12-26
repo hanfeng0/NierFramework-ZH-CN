@@ -13,7 +13,9 @@ What mods can do today (full reference: [docs/lua-api.html](docs/lua-api.html)):
   buttons and input blocking.
 - **Entities:** list / spawn, HP, position, invincibility, damage events, meshes, animations (read / play),
   actions, bones, model swap.
-- **Camera:** offset (distance, shoulder, height, pitch, yaw) and focus on any world point.
+- **Camera:** offset (distance, shoulder, height, pitch, yaw), focus on any world point, FOV, free placement and freeze.
+- **Mod settings:** declare options once; they appear in our menu and in YoRHa Protocol's Mod Menu.
+- **Animation replacement:** other motions of the character or your own `.mot` files, switched by script.
 - **Pod, inventory, game texts, location, game state / speed / flags** and the game's own script functions.
 - **Native plugins** through a stable C API (`include/nierframework/API.h`), plus an ImGui menu (**Insert**).
 - **Bigger memory pools** for large texture / model mods (`[Memory] LimitBreak=1` in `nierframework/config.ini`):
@@ -38,6 +40,12 @@ Tests (no game launch needed): `powershell -ExecutionPolicy Bypass -File tools\r
 
 Copy `build/src/<Config>/dinput8.dll` and `data/nierframework/` into the folder that contains
 `NieRAutomata.exe`. Press **Insert** in-game to open the menu.
+
+### With YoRHa Protocol
+
+NierFramework also runs as a YoRHa Protocol mod (**experimental**: not tested in-game yet). Copy
+`build/yorha/<Config>/nams/` and `data/nierframework/` into the game folder, without our `dinput8.dll` (YoRHa Protocol
+uses that name itself). Scripts and plugins stay in `nierframework/`, the same as without it.
 
 ## Credits
 

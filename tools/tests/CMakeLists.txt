@@ -2,7 +2,9 @@
 add_executable(nierfw-tests
     main.cpp
     ${CMAKE_SOURCE_DIR}/src/core/EventBus.cpp
+    ${CMAKE_SOURCE_DIR}/src/core/GameModule.cpp
     ${CMAKE_SOURCE_DIR}/src/core/Memory.cpp
+    ${CMAKE_SOURCE_DIR}/src/core/ModSettings.cpp
     ${CMAKE_SOURCE_DIR}/src/core/ScriptFunctionTable.cpp
     ${CMAKE_SOURCE_DIR}/src/core/AnchorResolver.cpp
     ${CMAKE_SOURCE_DIR}/src/core/Addresses.cpp

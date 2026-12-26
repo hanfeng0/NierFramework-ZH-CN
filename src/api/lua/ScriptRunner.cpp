@@ -9,8 +9,10 @@
 
 #include "Bindings.hpp"
 #include "EntityBindings.hpp"
+#include "SettingsBindings.hpp"
 #include "core/CameraHook.hpp"
 #include "core/MeshOverrides.hpp"
+#include "core/MotionOverrides.hpp"
 #include "sdk/Spawn.hpp"
 #include "core/PodHooks.hpp"
 #include "core/EventBus.hpp"
@@ -121,12 +123,15 @@ void ScriptRunner::unload_all() {
     core::camera::clear_script_offset(); // a reloaded script must set it again
     core::camera::clear_script_focus();
     core::camera::clear_script_subject();
+    core::camera::clear_overrides();
+    core::motion_override::clear_all();
     core::pod::release_all();
     core::pod::set_block_buttons(false);
     core::pod::set_block_movement(false);
     core::pod::clear_position();
     core::mesh_override::clear_all();
     sdk::spawn::clear_visual_overrides(sdk::spawn::Owner::Lua); // a native plugin's rules stay
+    unload_settings();
     g_rt.reset(); // destroys callbacks before the state that owns them (member order)
     m_scripts.clear();
 }
@@ -195,6 +200,26 @@ void ScriptRunner::deliver_entity_events() {
     }
 }
 
+// Options changed in a menu (nier.settings) -> the scripts' tables and callbacks.
+void ScriptRunner::deliver_settings() {
+    tick_settings(g_rt->state, [this](const std::string& script, const sol::protected_function& fn, sol::object key, sol::object value) {
+        g_rt->current_script = script;
+        const sol::protected_function_result result = fn(key, value);
+        g_rt->current_script.clear();
+        if (result.valid()) {
+            return true;
+        }
+        const sol::error err = result;
+        spdlog::error("[Lua:{}] error in a settings callback: {}", script, err.what());
+        for (auto& s : m_scripts) {
+            if (s.name == script) {
+                s.error = std::string{"settings: "} + err.what();
+            }
+        }
+        return false;
+    });
+}
+
 void ScriptRunner::on_frame() {
     std::scoped_lock _{g_lua_mutex};
 
@@ -217,6 +242,7 @@ void ScriptRunner::on_frame() {
     // Without a game tick, entity events would never be delivered: deliver them here instead.
     if (core::game_thread::stats().source == core::game_thread::TickSource::None) {
         deliver_entity_events();
+        deliver_settings();
     }
 
     for (const auto& e : take(g_input_events)) {
@@ -233,6 +259,7 @@ void ScriptRunner::on_update() {
     }
 
     deliver_entity_events();
+    deliver_settings();
     run_callbacks(g_rt->callbacks.on_update, m_scripts, "on_update", false);
 }
 

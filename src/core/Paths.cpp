@@ -2,10 +2,15 @@
 
 #include <Windows.h>
 
+#include "GameModule.hpp"
+
 #include "Paths.hpp"
 
 namespace nierfw::paths {
 std::filesystem::path game_dir() {
+    if (const auto* host = core::game_module::host(); host != nullptr && !host->game_dir.empty()) {
+        return host->game_dir;
+    }
     wchar_t buf[MAX_PATH * 2]{};
     const auto len = GetModuleFileNameW(nullptr, buf, static_cast<DWORD>(std::size(buf)));
     return std::filesystem::path{std::wstring{buf, len}}.parent_path();

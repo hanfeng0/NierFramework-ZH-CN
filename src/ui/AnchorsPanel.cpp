@@ -4,6 +4,7 @@
 
 #include "core/AnchorResolver.hpp"
 #include "core/Framework.hpp"
+#include "core/GameModule.hpp"
 
 #include "AnchorsPanel.hpp"
 
@@ -25,7 +26,7 @@ void draw_anchors_panel() {
     if (resolver.finished()) {
         ImGui::BeginDisabled(resolver.verifying());
         if (ImGui::Button(resolver.verifying() ? "Verifying..." : "Verify all strategies")) {
-            resolver.verify_all_async(GetModuleHandleW(nullptr));
+            resolver.verify_all_async(core::game_module::module());
         }
         ImGui::EndDisabled();
         ImGui::SameLine();

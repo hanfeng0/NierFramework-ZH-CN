@@ -10,6 +10,7 @@
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 
+#include "core/GameModule.hpp"
 #include "core/GameThread.hpp"
 #include "core/Memory.hpp"
 #include "core/ScriptFunctionTable.hpp"
@@ -35,7 +36,7 @@ bool is_ident(char c) {
 // "Class.function" strings in the exe's read-only, non-executable sections whose CRC32 is wanted.
 std::unordered_map<uint32_t, std::string> find_names(const std::unordered_set<uint32_t>& wanted) {
     std::unordered_map<uint32_t, std::string> out{};
-    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto base = core::game_module::base();
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
     const auto* sec = IMAGE_FIRST_SECTION(nt);

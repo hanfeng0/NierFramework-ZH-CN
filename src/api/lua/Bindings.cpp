@@ -20,7 +20,9 @@
 #include "InputBindings.hpp"
 #include "InventoryBindings.hpp"
 #include "LuaUtil.hpp"
+#include "MotionBindings.hpp"
 #include "PodBindings.hpp"
+#include "SettingsBindings.hpp"
 
 #include "Bindings.hpp"
 
@@ -88,6 +90,8 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
     bind_inventory(lua, nier);
     bind_enums(lua, nier);
     bind_input(lua, nier);
+    bind_settings(lua, nier);
+    bind_motion(lua, nier);
 
     // Seconds (monotonic clock, fractional) for timing in scripts: speeds, cooldowns, blends.
     nier["time"] = [] {

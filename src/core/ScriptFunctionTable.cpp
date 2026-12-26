@@ -4,6 +4,7 @@
 #include <Windows.h>
 
 #include "Addresses.hpp"
+#include "GameModule.hpp"
 #include "Memory.hpp"
 
 #include "ScriptFunctionTable.hpp"
@@ -86,7 +87,7 @@ void for_each_node(const std::function<bool(uintptr_t node)>& fn) {
 Summary summarize() {
     Summary s{};
     s.available = head().has_value();
-    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto base = game_module::base();
 
     walk(
         [&](uintptr_t node) {

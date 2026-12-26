@@ -75,6 +75,8 @@
   <a href="#camera">Camera</a>
   <a href="#game">Game state</a>
   <a href="#script">Game functions</a>
+  <a href="#settings">Mod settings</a>
+  <a href="#motion">Animation replacement</a>
   <a href="#ui">UI (ImGui)</a>
   <a href="#utils">Utilities</a>
   <a href="#enums">Enums (named values)</a>
@@ -598,8 +600,8 @@ nier.inventory.add(<span class="num">1003</span>, <span class="num">1</span>)  <
   The game's own rotation is always kept: move the camera with focus + offset (orbit a point), not by placing it
   yourself, because the game drifts its camera toward the rendered one.</p>
 
-  <div class="fn any"><div class="sig">nier.camera.get() &rarr; { position, target, distance, desired_distance, pitch, yaw, mode } | nil<span class="tag any">ANY</span></div>
-    <div class="what">What the game computed this frame.</div>
+  <div class="fn any"><div class="sig">nier.camera.get() &rarr; { position, target, distance, desired_distance, pitch, yaw, mode, fov } | nil<span class="tag any">ANY</span></div>
+    <div class="what">What the game computed this frame (<code>fov</code> in degrees).</div>
     <div class="uses"><b>Use for:</b> camera-relative movement (forward = target &minus; position).</div></div>
 
   <div class="fn any"><div class="sig">nier.camera.set_offset(distance_scale, shoulder, height[, shift_target]) &middot; set_offset{distance, shoulder, height, pitch, yaw, shift_target} &middot; clear_offset()<span class="tag any">ANY</span></div>
@@ -636,6 +638,19 @@ nier.camera.set_offset{ distance = <span class="num">0.6</span>, pitch = <span c
 nier.camera.clear_subject()                       <span class="com">-- back to the player</span></code></pre>
     <div class="uses"><b>Use for:</b> spectator / kill cams, watching a companion, "play as" mods together with
     <code>nier.player.hold</code> or the Pod controls. <code>set_focus</code> instead looks at a fixed point.</div></div>
+
+  <div class="fn any"><div class="sig">nier.camera.set_fov(degrees) &middot; set_distance(meters) &middot; set_position(x, y, z) &middot; set_look_at(x, y, z) &middot; set_rotation(pitch, yaw) &middot; set_frozen(on)<span class="tag any">ANY</span><span class="tag exp">EXPERIMENTAL</span></div>
+    <div class="what">The game's own camera overrides, held until you clear them with <code>clear_fov()</code>,
+    <code>clear_distance()</code>, <code>clear_position()</code>, <code>clear_look_at()</code>,
+    <code>clear_rotation()</code> or <code>set_frozen(false)</code>. FOV 5..150 degrees; distance 0.1..100 meters (walls
+    still push the camera closer); rotation in radians, the same values as <code>get().pitch</code> /
+    <code>get().yaw</code>. <code>set_position</code> and <code>set_look_at</code> place the camera freely: they replace
+    offset and focus, and the game ignores them during events. Each one belongs to the last script that set it.
+    <code>is_frozen()</code> tells whether a script froze the camera. Found in the game's code, not yet tried in every
+    situation.</div>
+<pre><code>nier.camera.set_fov(75)                       <span class="com">-- wider view</span>
+nier.camera.set_frozen(<span class="kw">true</span>)                  <span class="com">-- the camera stays, the game goes on</span></code></pre>
+    <div class="uses"><b>Use for:</b> FOV sliders, photo mode, fixed cameras, cutscene-like shots.</div></div>
 
   <div class="fn any"><div class="sig">nier.camera.status()<span class="tag any">ANY</span></div>
     <div class="what">"active", "paused: &lt;reason&gt;", "idle", "overridden by the Camera tab" or "unavailable".</div></div>
@@ -679,6 +694,13 @@ nier.on_frame(<span class="kw">function</span>()
     <div class="what">Character speed (player and enemies), 1.0 = normal, 0.05..4.0. Not the camera / world.</div>
     <div class="uses"><b>Use for:</b> slow-motion, "bullet time" on perfect dodge, speedrun practice.</div></div>
 
+  <div class="fn game"><div class="sig">nier.game.set_category_speed(category, x) &middot; get_category_speed(category)<span class="tag game">GAME</span><span class="tag exp">EXPERIMENTAL</span></div>
+    <div class="what">Speed of one category only: <code>nier.enums.speed.PLAYER</code>, <code>ENEMY</code>,
+    <code>SCENE</code> or <code>OTHER</code>. 1.0 = normal, 0.05..4.0; stays until changed. What follows each category is
+    not confirmed yet.</div>
+<pre><code>nier.game.set_category_speed(nier.enums.speed.ENEMY, 0.3)   <span class="com">-- slow enemies, normal player</span></code></pre>
+    <div class="uses"><b>Use for:</b> "witch time" (slow enemies, normal player), difficulty mods.</div></div>
+
   <div class="fn any"><div class="sig">nier.game.flag(group, bit) &middot; flag(nier.enums.flag.X) &middot; flags(group) &middot; set_flag(group, bit, on) &middot; set_flag(nier.enums.flag.X, on)<span class="tag any">ANY</span></div>
     <div class="what">The game's own flag words (groups "STA", "STP", "GAME", "DISP"). <code>set_flag</code> is GAME only.
     Known flags have names in <a href="#enums"><code>nier.enums.flag</code></a> (LOADING, TALKING); the older
@@ -716,6 +738,65 @@ me:call(<span class="str">"Behavior.onTrans"</span>)                     <span c
     <tr><td><code>Behavior.onTrans</code> / <code>offTrans</code></td><td>Show / hide an object</td></tr>
     <tr><td><code>Pl0000.startPodMoveMode</code> / <code>endPodMoveMode</code></td><td>Story Pod mode (see nier.pod.set_control)</td></tr>
   </table>
+</section>
+
+<section id="settings">
+  <h2>Mod settings</h2>
+  <p class="lead">Declare the options of your mod once. They show up in the <b>Mod settings</b> tab (Insert) and, when the
+  game runs through YoRHa Protocol, also in its Mod Menu. No ImGui code, saving included.</p>
+  <div class="fn any"><div class="sig">nier.settings.add{ title, subtitle, values, options, save, on_change }<span class="tag any">ANY</span></div>
+    <div class="what"><code>values</code> is your own table with the defaults: read it anywhere, the menus write into it
+    (and show it when you change it yourself). <code>save</code> (optional) = <code>nier.config</code> name: loaded right
+    away and saved half a second after a change. <code>on_change(key, value)</code> (optional) runs on the game thread.
+    Call it while your script loads; every title can be used once.</div>
+    <table>
+      <tr><th>type</th><th>Fields (besides name, info)</th><th>Value</th></tr>
+      <tr><td><code>switch</code></td><td>key</td><td>true / false</td></tr>
+      <tr><td><code>slider</code></td><td>key, min, max, step, unit</td><td>number</td></tr>
+      <tr><td><code>stepper</code></td><td>key, steps = {1, 2, 5}, unit</td><td>one of the steps</td></tr>
+      <tr><td><code>choice</code></td><td>key, choices = {"left", "right"}</td><td>one of the choices (text)</td></tr>
+      <tr><td><code>button</code></td><td>run = function</td><td>-</td></tr>
+    </table>
+<pre><code><span class="kw">local</span> cfg = { enabled = <span class="kw">true</span>, fov = 60, side = <span class="str">"right"</span> }
+nier.settings.add{
+    title = <span class="str">"My Camera"</span>, subtitle = <span class="str">"Over the shoulder"</span>, values = cfg, save = <span class="str">"my_camera"</span>,
+    options = {
+        { type = <span class="str">"switch"</span>, key = <span class="str">"enabled"</span>, name = <span class="str">"Enabled"</span> },
+        { type = <span class="str">"slider"</span>, key = <span class="str">"fov"</span>, name = <span class="str">"Field of view"</span>, min = 40, max = 100, step = 1, info = <span class="str">"In degrees"</span> },
+        { type = <span class="str">"choice"</span>, key = <span class="str">"side"</span>, name = <span class="str">"Side"</span>, choices = { <span class="str">"left"</span>, <span class="str">"right"</span> } },
+        { type = <span class="str">"button"</span>, name = <span class="str">"Reset"</span>, run = <span class="kw">function</span>() cfg.fov = 60 <span class="kw">end</span> },
+    },
+}</code></pre>
+    <div class="uses"><b>Note:</b> if you change the option list and reload scripts, the Mod Menu of YoRHa Protocol keeps
+    the old list until the game restarts; the Mod settings tab updates at once.</div></div>
+</section>
+
+<section id="motion">
+  <h2>Animation replacement</h2>
+  <p class="lead">When the game starts a motion, play another one: a motion the character already has, or a
+  <code>.mot</code> file of yours. No game file is changed. Rules are cleared on script reload.</p>
+  <div class="fn any"><div class="sig">nier.motion.replace(motion, with[, entity]) &middot; restore(motion[, entity])<span class="tag any">ANY</span><span class="tag exp">EXPERIMENTAL</span></div>
+    <div class="what"><code>motion</code> = the full name as in <code>entity:get_motion().name</code>
+    (<code>"pl0000_0009"</code>). <code>with</code> = the number of another motion of the same character
+    (<code>"0010"</code>) or a file from <code>load</code>. With an <code>entity</code> only that one changes (and its rule
+    goes first). Takes effect the next time the motion starts, so switch rules in <code>on_update</code> for conditional
+    animations. Some motions may not go through the replaced lookup; <code>nier.motion.status()</code> counts what was
+    replaced (<code>{ available, rules, replaced }</code>).</div></div>
+  <div class="fn any"><div class="sig">nier.motion.load(path) &rarr; file | nil, error<span class="tag any">ANY</span><span class="tag exp">EXPERIMENTAL</span></div>
+    <div class="what">Reads and checks a <code>.mot</code> file; relative paths start at the <code>nierframework</code>
+    folder. The file has <code>name</code> and <code>frames</code>. It must fit the skeleton of the character. Ship only
+    animations you made.</div>
+<pre><code><span class="kw">local</span> tired = assert(nier.motion.load(<span class="str">"my_mod/tired_idle.mot"</span>))
+nier.on_update(<span class="kw">function</span>()
+    <span class="kw">local</span> p = nier.get_player()
+    <span class="kw">if</span> not p <span class="kw">then</span> return <span class="kw">end</span>
+    <span class="kw">if</span> p.hp &lt; p.hp_max * 0.3 <span class="kw">then</span>
+        nier.motion.replace(<span class="str">"pl0000_0000"</span>, tired)     <span class="com">-- low HP: another idle</span>
+    else
+        nier.motion.restore(<span class="str">"pl0000_0000"</span>)
+    <span class="kw">end</span>
+<span class="kw">end</span>)</code></pre>
+    <div class="uses"><b>Use for:</b> conditional idles / walks / attacks (by HP, area, weapon), new animations.</div></div>
 </section>
 
 <section id="ui">
@@ -762,7 +843,7 @@ nier.config.load(<span class="str">"my_mod"</span>, settings)            <span c
 <section id="enums">
   <h2>Enums (named values)</h2>
   <p class="lead">Names for game numbers, so scripts don't hard-code them: <code>p.action_state == nier.enums.action.LADDER</code>
-  instead of <code>== 59</code>. Only values seen in game are listed; a value without a name just has no entry yet (it is
+  instead of <code>== 59</code>. Values were seen in game unless noted; a value without a name just has no entry yet (it is
   still reported as a number). Native plugins get the same values as <code>NIERFW_ACTION_*</code>,
   <code>NIERFW_LADDER_*</code> and <code>NIERFW_CAMERA_MODE_*</code> in <code>API.h</code>.</p>
 
@@ -796,11 +877,22 @@ nier.config.load(<span class="str">"my_mod"</span>, settings)            <span c
 
   <div class="fn any"><div class="sig">nier.enums.flag<span class="tag any">ANY</span></div>
     <div class="what">Game flags as <code>{ group, bit }</code>, ready for <code>nier.game.flag</code> /
-    <code>set_flag</code>: <code>LOADING</code> (STP 176, during a fast-travel load), <code>TALKING</code> (GAME 24,
-    talking to an NPC).</div></div>
+    <code>set_flag</code>. Confirmed: <code>LOADING</code> (STP 176, during a fast-travel load), <code>TALKING</code>
+    (GAME 24, talking to an NPC), <code>EVENT</code> (STA 1, scripted event). The others have <code>confirmed = false</code>:
+    the meaning in the name still has to be tested, so check them in game first (and tell us).</div>
+    <table>
+      <tr><th>Group</th><th>Not confirmed yet</th></tr>
+      <tr><td>STA (what is going on)</td><td>PAUSED, IN_BUNKER, QTE, SHOOTING_SECTION, FAST_TRAVEL, NOVEL, MOVIE, SAVE_DISABLED</td></tr>
+      <tr><td>STP (what is stopped)</td><td>STOP_OBJECTS, STOP_PLAYER, STOP_ENEMIES, STOP_EFFECTS, STOP_SCRIPTS, STOP_UI, STOP_INPUT, STOP_MOVE_INPUT, STOP_ATTACK_INPUT, STOP_CAMERA_INPUT, STOP_ENEMY_ATTACKS</td></tr>
+      <tr><td>GAME (player rules)</td><td>NO_LIGHT_ATTACK, NO_HEAVY_ATTACK, NO_JUMP, NO_POD_FIRE, NO_EVADE, NO_MOVE, HACKING, PLAYING_9S, PLAYING_A2, PLAYING_PASCAL</td></tr>
+    </table></div>
+
+  <div class="fn any"><div class="sig">nier.enums.speed<span class="tag any">ANY</span></div>
+    <div class="what">Categories of <code>nier.game.set_category_speed</code>: <code>SCENE</code> 0, <code>PLAYER</code> 1,
+    <code>ENEMY</code> 2, <code>OTHER</code> 3 (names not confirmed in game yet).</div></div>
 
   <div class="fn any"><div class="sig">nier.enums.name(kind, value) &rarr; name | nil<span class="tag any">ANY</span></div>
-    <div class="what">Reverse lookup for <code>"action"</code>, <code>"ladder"</code> or <code>"camera_mode"</code>.</div>
+    <div class="what">Reverse lookup for <code>"action"</code>, <code>"ladder"</code>, <code>"camera_mode"</code> or <code>"speed"</code>.</div>
 <pre><code>nier.log(<span class="str">"doing"</span>, nier.enums.name(<span class="str">"action"</span>, p.action_state) <span class="kw">or</span> p.action_state)</code></pre>
     <div class="uses"><b>Use for:</b> logs and debug UIs; when you find what an unnamed value means, it can be added to
     the framework.</div></div>

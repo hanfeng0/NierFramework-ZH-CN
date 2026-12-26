@@ -35,6 +35,19 @@ if(MSVC)
     target_compile_options(nierframework PRIVATE /EHa /W4 /permissive- /bigobj /external:anglebrackets /external:W0)
 endif()
 
+# --- YoRHa Protocol package: the same DLL under another name + mod.toml, laid out like the game folder ---
+file(STRINGS core/Version.hpp _version_line REGEX "NIERFW_VERSION_STRING")
+string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" NIERFW_VERSION "${_version_line}")
+set(NIERFW_YORHA_MOD "${CMAKE_BINARY_DIR}/yorha/$<CONFIG>/nams/mods/nierframework")
+configure_file(${CMAKE_SOURCE_DIR}/data/yorha/mod.toml ${CMAKE_BINARY_DIR}/yorha/mod.toml @ONLY)
+add_custom_target(nierfw-yorha ALL
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${NIERFW_YORHA_MOD}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:nierframework> "${NIERFW_YORHA_MOD}/nierframework.dll"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_BINARY_DIR}/yorha/mod.toml" "${NIERFW_YORHA_MOD}/mod.toml"
+    VERBATIM
+)
+add_dependencies(nierfw-yorha nierframework)
+
 # --- Deploy: copy the DLL and the nierframework/ data folder into the game dir ---
 if(NIERFW_DEPLOY)
     # Runs on every build (not only when the DLL relinks) so edited scripts/plugins are deployed too.
@@ -50,9 +63,10 @@ if(NIERFW_DEPLOY)
             "-DDST=${NIERFW_GAME_DIR}"
             -DMODS=${CMAKE_SOURCE_DIR}/mods
             "-DPLUGINS=${_plugin_files}"
+            -DYORHA=$<$<BOOL:${NIERFW_DEPLOY_YORHA}>:${NIERFW_YORHA_MOD}>
             -P ${CMAKE_SOURCE_DIR}/cmake/Deploy.cmake
         COMMENT "Deploying NierFramework to ${NIERFW_GAME_DIR}"
         VERBATIM
     )
-    add_dependencies(nierfw-deploy nierframework example_plugin ${_mod_plugins})
+    add_dependencies(nierfw-deploy nierframework nierfw-yorha example_plugin ${_mod_plugins})
 endif()

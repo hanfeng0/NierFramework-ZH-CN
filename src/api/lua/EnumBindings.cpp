@@ -28,7 +28,10 @@ std::span<const en::Named> table_of(const std::string& kind) {
     if (kind == "camera_mode") {
         return en::camera_mode;
     }
-    throw sol::error{std::format("nier.enums.name: unknown kind '{}' (use \"action\", \"ladder\" or \"camera_mode\")", kind)};
+    if (kind == "speed") {
+        return en::speed;
+    }
+    throw sol::error{std::format("nier.enums.name: unknown kind '{}' (use \"action\", \"ladder\", \"camera_mode\" or \"speed\")", kind)};
 }
 } // namespace
 
@@ -37,11 +40,12 @@ void bind_enums(sol::state& lua, sol::table nier) {
     enums["action"] = named_table(lua, en::action);
     enums["ladder"] = named_table(lua, en::ladder);
     enums["camera_mode"] = named_table(lua, en::camera_mode);
+    enums["speed"] = named_table(lua, en::speed);
 
-    // nier.enums.flag.TALKING -> { group = "GAME", bit = 24 } (pass it to nier.game.flag / set_flag)
+    // nier.enums.flag.TALKING -> { group = "GAME", bit = 24, confirmed = true } (pass it to nier.game.flag / set_flag)
     auto flags = lua.create_table();
     for (const auto& f : en::flag) {
-        flags[std::string{f.name}] = lua.create_table_with("group", std::string{f.group}, "bit", f.bit);
+        flags[std::string{f.name}] = lua.create_table_with("group", std::string{f.group}, "bit", f.bit, "confirmed", f.confirmed);
     }
     enums["flag"] = flags;
 

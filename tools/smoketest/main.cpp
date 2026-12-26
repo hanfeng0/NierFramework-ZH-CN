@@ -2,6 +2,7 @@
 // Creates a real window + D3D11 swapchain, loads the framework DLL, presents frames
 // (with a ResizeBuffers in the middle) and calls DirectInput8Create through the proxy.
 // Usage: nierfw-smoketest.exe <path to dinput8.dll>
+//        nierfw-smoketest.exe <path to nierframework.dll> --yorha   (loaded as a YoRHa Protocol mod, see yorha_host.hpp)
 // Output: exit code 0 on success; framework log goes to <this exe dir>/nierframework/log.txt.
 
 #include <cstdio>
@@ -13,6 +14,8 @@
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
 #include <Xinput.h>
+
+#include "yorha_host.hpp"
 
 #ifndef DIDFT_OPTIONAL
 #define DIDFT_OPTIONAL 0x80000000 // documented value; missing from some dinput.h versions
@@ -35,7 +38,7 @@ static void pump() {
 // Exercises every input path the framework blocks while the menu is open (run with MenuOpenOnStart=1).
 // This exe plays the role of the game: its calls come from the main module, like NieRAutomata.exe's.
 // Returns false only on an unexpected failure of the APIs themselves (blocking is checked in the log).
-static bool exercise_input(HMODULE fw, HWND hwnd) {
+static bool exercise_input(HMODULE dinput, HWND hwnd) {
     volatile SHORT s1 = GetAsyncKeyState('A');
     volatile SHORT s2 = GetKeyState('A');
     (void)s1;
@@ -51,7 +54,7 @@ static bool exercise_input(HMODULE fw, HWND hwnd) {
 
     // DirectInput keyboard through the proxy, with a hand-built c_dfDIKeyboard (no dinput8.lib needed).
     using DI8Create = HRESULT(WINAPI*)(HINSTANCE, DWORD, REFIID, LPVOID*, LPUNKNOWN);
-    const auto di8 = reinterpret_cast<DI8Create>(GetProcAddress(fw, "DirectInput8Create"));
+    const auto di8 = reinterpret_cast<DI8Create>(GetProcAddress(dinput, "DirectInput8Create"));
     const GUID iid_di8w{0xBF798031, 0x483A, 0x4DA2, {0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00}};
     const GUID guid_sys_keyboard{0x6F1D2B61, 0xD5A0, 0x11CF, {0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
     static const GUID guid_key{0x55728220, 0xD33C, 0x11CF, {0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
@@ -114,11 +117,21 @@ int wmain(int argc, wchar_t** argv) {
     const HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"NierFramework smoketest", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 800, 600,
         nullptr, nullptr, wc.hInstance, nullptr);
 
+    const bool yorha = argc > 2 && wcscmp(argv[2], L"--yorha") == 0;
+
     // Load the framework first (like the game does at startup), then let the init thread hook DXGI.
     const HMODULE fw = LoadLibraryW(argv[1]);
     if (fw == nullptr) {
         std::printf("FAIL: LoadLibrary (%lu)\n", GetLastError());
         return 1;
+    }
+    if (yorha) {
+        char mod_dir[MAX_PATH]{};
+        WideCharToMultiByte(CP_UTF8, 0, argv[1], -1, mod_dir, MAX_PATH, nullptr, nullptr);
+        *strrchr(mod_dir, '\\') = '\0';
+        if (!fake_host::start(fw, mod_dir)) {
+            return 1;
+        }
     }
     Sleep(1500);
 
@@ -152,6 +165,13 @@ int wmain(int argc, wchar_t** argv) {
             }
         }
 
+        if (yorha) {
+            fake_host::tick();
+            if (i == 150 && !fake_host::use_menu()) {
+                return 1;
+            }
+        }
+
         if (i == 60) {
             PostMessageW(hwnd, WM_KEYDOWN, 'A', 0x001E0001); // reaches nier.on_input through the WndProc hook
         }
@@ -163,9 +183,12 @@ int wmain(int argc, wchar_t** argv) {
         }
     }
 
+    // As a mod the framework is not the game's dinput8.dll: the game calls the system one, which must be hooked.
+    const HMODULE dinput = yorha ? LoadLibraryExW(L"dinput8.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32) : fw;
+
     // Proxy export: forwards to System32\dinput8.dll.
     using DI8Create = HRESULT(WINAPI*)(HINSTANCE, DWORD, REFIID, LPVOID*, IUnknown*);
-    const auto di8 = reinterpret_cast<DI8Create>(GetProcAddress(fw, "DirectInput8Create"));
+    const auto di8 = reinterpret_cast<DI8Create>(GetProcAddress(dinput, "DirectInput8Create"));
     // IID_IDirectInput8W {BF798031-483A-4DA2-AA99-5D64ED369700}
     const GUID iid_di8w{0xBF798031, 0x483A, 0x4DA2, {0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00}};
     IUnknown* di{};
@@ -176,7 +199,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     di->Release();
 
-    if (!exercise_input(fw, hwnd)) {
+    if (!exercise_input(dinput, hwnd)) {
         return 1;
     }
     for (int i = 0; i < 10; ++i) { // let the framework flush its log

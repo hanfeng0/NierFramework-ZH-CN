@@ -42,6 +42,7 @@ private:
     void unload_all();
     void subscribe_events();
     void deliver_entity_events();
+    void deliver_settings();
 
     std::vector<ScriptInfo> m_scripts{};
     bool m_initialized{};

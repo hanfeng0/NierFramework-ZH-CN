@@ -6,8 +6,8 @@
 #include <string_view>
 
 // Named game values exposed to mods (Lua nier.enums.*, C API NIERFW_ACTION_* / NIERFW_LADDER_* / NIERFW_CAMERA_MODE_*).
-// ONLY values observed in game (or read from the code that sets them, noted per entry) go here; add new ones as they are
-// found. The C header repeats the numbers and a unit test checks that both agree.
+// Values observed in game or read from the code that uses them (noted per entry). The exceptions are marked TODO(reversing)
+// and, for flags, `confirmed = false`: test them before relying on them, then update the note. The C header repeats the numbers and a unit test checks that both agree.
 namespace nierfw::sdk::enums {
 struct Named {
     std::string_view name;
@@ -51,10 +51,54 @@ struct Flag {
     std::string_view name;
     std::string_view group; // "STA", "STP", "GAME" or "DISP"
     uint32_t bit;
+    bool confirmed;
 };
 inline constexpr Flag flag[] = {
-    {"LOADING", "STP", 176}, // live: set during a fast-travel load (with is_loading)
-    {"TALKING", "GAME", 24}, // live: set while talking to an NPC
+    {"LOADING", "STP", 176, true}, // live: set during a fast-travel load (with is_loading)
+    {"TALKING", "GAME", 24, true}, // live: set while talking to an NPC
+    {"EVENT", "STA", 1, true},     // from code: the camera setters (+0x728C70...) ignore requests while it is set
+
+    // TODO(reversing): not confirmed yet. STA = what the game is doing.
+    {"PAUSED", "STA", 0, false},
+    {"IN_BUNKER", "STA", 9, false},
+    {"QTE", "STA", 10, false},
+    {"SHOOTING_SECTION", "STA", 19, false},
+    {"FAST_TRAVEL", "STA", 24, false},
+    {"NOVEL", "STA", 26, false},
+    {"MOVIE", "STA", 31, false},
+    {"SAVE_DISABLED", "STA", 39, false},
+    // TODO(reversing): not confirmed yet. STP = parts of the game that are stopped.
+    {"STOP_OBJECTS", "STP", 0, false},
+    {"STOP_PLAYER", "STP", 1, false},
+    {"STOP_ENEMIES", "STP", 2, false},
+    {"STOP_EFFECTS", "STP", 4, false},
+    {"STOP_SCRIPTS", "STP", 5, false},
+    {"STOP_UI", "STP", 6, false},
+    {"STOP_INPUT", "STP", 10, false},
+    {"STOP_MOVE_INPUT", "STP", 11, false},
+    {"STOP_ATTACK_INPUT", "STP", 12, false},
+    {"STOP_CAMERA_INPUT", "STP", 14, false},
+    {"STOP_ENEMY_ATTACKS", "STP", 19, false},
+    // TODO(reversing): not confirmed yet. GAME = rules for the player.
+    {"NO_LIGHT_ATTACK", "GAME", 8, false},
+    {"NO_HEAVY_ATTACK", "GAME", 9, false},
+    {"NO_JUMP", "GAME", 10, false},
+    {"NO_POD_FIRE", "GAME", 11, false},
+    {"NO_EVADE", "GAME", 14, false},
+    {"NO_MOVE", "GAME", 15, false},
+    {"HACKING", "GAME", 17, false},
+    {"PLAYING_9S", "GAME", 18, false},
+    {"PLAYING_A2", "GAME", 19, false},
+    {"PLAYING_PASCAL", "GAME", 20, false},
+};
+
+// Speed categories (nier.game.set_category_speed). TODO(reversing): which objects follow each one is not confirmed; live,
+// set_speed on category 0 (which the others inherit) moved the player and the enemies.
+inline constexpr Named speed[] = {
+    {"SCENE", 0},
+    {"PLAYER", 1},
+    {"ENEMY", 2},
+    {"OTHER", 3},
 };
 
 // Name of `value` in a table (nullopt if unknown).

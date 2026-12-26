@@ -10,7 +10,9 @@
 #include "CameraHook.hpp"
 #include "DamageHooks.hpp"
 #include "MeshOverrides.hpp"
+#include "MotionOverrides.hpp"
 #include "PodHooks.hpp"
+#include "GameModule.hpp"
 #include "GameThread.hpp"
 #include "InputHooks.hpp"
 #include "MemoryPools.hpp"
@@ -48,6 +50,9 @@ Framework::Framework(HMODULE self)
     log::init(config::get().console, config::get().log_level);
 
     spdlog::info("NierFramework {} starting (built {} {})", NIERFW_VERSION_STRING, __DATE__, __TIME__);
+    if (const auto* host = core::game_module::host()) {
+        spdlog::info("Running as a mod of {} {}", host->name, host->version);
+    }
     read_game_info();
     core::memory_pools::log_startup_report();
 
@@ -61,6 +66,9 @@ Framework::Framework(HMODULE self)
 
     ui::install_cursor_hooks();
     core::input::install_hooks();
+    if (core::game_module::host() != nullptr) {
+        loader::hook_system_dinput8(); // the game's dinput8.dll is not ours, so the proxy exports are never called
+    }
 
     // Lua runs only on the render thread, once per frame of the game's own swapchain, before the UI.
     ui::set_on_frame([] {
@@ -93,7 +101,7 @@ void Framework::late_init() {
         spdlog::warn("No Present seen yet, resolving anchors anyway");
     }
 
-    anchors.resolve_all(GetModuleHandleW(nullptr));
+    anchors.resolve_all(core::game_module::module());
 
     // Game-thread hooks (GameUpdate / EntitySpawn) need resolved anchors.
     core::game_thread::install_hooks();
@@ -101,6 +109,7 @@ void Framework::late_init() {
     core::damage::install_hooks();
     core::pod::install_hooks();
     core::mesh_override::install_hooks();
+    core::motion_override::install_hooks();
 
     // Experimental camera hook (Camera tab).
     core::camera::install_hook();
@@ -113,12 +122,12 @@ void Framework::read_game_info() {
     spdlog::info("Game dir: {}", paths::to_utf8(paths::game_dir()));
 
     // PE header info identifies the exact game build (useful when anchors break after a patch).
-    const auto base = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
+    const auto base = reinterpret_cast<const uint8_t*>(core::game_module::base());
     const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
 
     wchar_t exe[MAX_PATH]{};
-    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    GetModuleFileNameW(core::game_module::module(), exe, MAX_PATH);
 
     m_game.base = reinterpret_cast<uintptr_t>(base);
     m_game.size_of_image = nt->OptionalHeader.SizeOfImage;

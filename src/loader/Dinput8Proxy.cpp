@@ -8,6 +8,8 @@
 #include <Unknwn.h>
 
 #include "Dinput8Proxy.hpp"
+#include "Startup.hpp"
+#include "core/HookManager.hpp"
 #include "core/InputHooks.hpp"
 
 namespace nierfw::loader {
@@ -46,6 +48,25 @@ HMODULE load_original_dinput8() {
 
     return g_original;
 }
+
+namespace {
+safetyhook::InlineHook* g_create_hook{};
+
+HRESULT WINAPI direct_input8_create_hook(HINSTANCE inst, DWORD version, const IID& riid, LPVOID* out, IUnknown* outer) {
+    const auto hr = g_create_hook->original<decltype(&direct_input8_create_hook)>()(inst, version, riid, out, outer);
+    if (SUCCEEDED(hr) && out != nullptr && *out != nullptr) {
+        core::input::on_dinput_created(*out);
+    }
+    return hr;
+}
+} // namespace
+
+void hook_system_dinput8() {
+    const auto mod = load_original_dinput8();
+    const auto fn = mod != nullptr ? GetProcAddress(mod, "DirectInput8Create") : nullptr;
+    g_create_hook = core::HookManager::get().create_inline(
+        "dinput8!DirectInput8Create", reinterpret_cast<void*>(fn), reinterpret_cast<void*>(&direct_input8_create_hook));
+}
 } // namespace nierfw::loader
 
 using nierfw::loader::get_original;
@@ -57,7 +78,7 @@ HRESULT WINAPI nierfw_DirectInput8Create(HINSTANCE inst, DWORD version, const II
     const auto hr = reinterpret_cast<Fn>(get_original("DirectInput8Create"))(inst, version, riid, out, outer);
 
     // Hook the devices the game creates so input can be blocked while the menu is open.
-    if (SUCCEEDED(hr) && out != nullptr && *out != nullptr) {
+    if (nierfw::loader::started() && SUCCEEDED(hr) && out != nullptr && *out != nullptr) {
         nierfw::core::input::on_dinput_created(*out);
     }
     return hr;

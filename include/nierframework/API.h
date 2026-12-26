@@ -38,7 +38,7 @@ extern "C" {
 #endif
 
 #define NIERFW_API_VERSION_MAJOR 1
-#define NIERFW_API_VERSION_MINOR 6
+#define NIERFW_API_VERSION_MINOR 7
 
 typedef enum NierFWLogLevel {
     NIERFW_LOG_DEBUG = 1,
@@ -131,6 +131,12 @@ typedef void (*NierFWDamageCallback)(const NierFWDamageEvent* e, void* user);
 /* camera mode (cCameraGame + 0x390); the framework's camera offset only applies in NORMAL */
 #define NIERFW_CAMERA_MODE_NORMAL 0
 #define NIERFW_CAMERA_MODE_SIDE_VIEW 3
+
+/* speed categories (game_set_category_speed) */
+#define NIERFW_SPEED_SCENE 0
+#define NIERFW_SPEED_PLAYER 1
+#define NIERFW_SPEED_ENEMY 2
+#define NIERFW_SPEED_OTHER 3
 
 /* API 1.4: one of the controlled character's Pods. */
 typedef struct NierFWPodInfo {
@@ -242,6 +248,19 @@ typedef struct NierFWFunctions {
                                                      0 if unknown; called as fn(object, args...) on the game thread */
     uintptr_t (*entity_get_behavior)(uint32_t handle); /* the entity's behavior object (Pl0000*, EmBase*...), 0 if none.
                                                      Raw game memory: read/write it with your own checks */
+
+    /* --- Camera overrides, speed per category, hosted game (API 1.7; check size before using) ---
+       The camera overrides are the ones of Lua's nier.camera, shared with it: the last call wins and a script reload
+       clears them, so set them again from on_update while you need them. */
+    void (*camera_set_fov)(float degrees);                       /* any thread; 0 = back to the game's */
+    void (*camera_set_distance)(float meters);                   /* any thread; 0 = back to the game's */
+    void (*camera_set_position)(const NierFWVec3* pos);          /* any thread; NULL = back to the game's */
+    void (*camera_set_look_at)(const NierFWVec3* point);         /* any thread; NULL = back to the game's */
+    void (*camera_set_frozen)(bool on);                          /* any thread */
+    bool (*game_set_category_speed)(int32_t category, float speed); /* game thread; NIERFW_SPEED_*, 0.05..4.0, 1 = normal */
+    bool (*game_get_category_speed)(int32_t category, float* speed);
+    uintptr_t (*get_game_base)(void); /* module base of the game's code. Use it instead of GetModuleHandle(NULL): under
+                                         YoRHa Protocol the game is not the process exe */
 } NierFWFunctions;
 
 typedef struct NierFWPluginInitParam {

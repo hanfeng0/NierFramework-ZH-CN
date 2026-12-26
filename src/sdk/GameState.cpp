@@ -164,6 +164,23 @@ bool set_speed(float value) {
     return true;
 }
 
+std::optional<float> category_speed(uint32_t category) {
+    namespace sm = offsets::SpeedManager;
+    const auto m = speed_manager();
+    if (!m || category >= sm::categories) {
+        return std::nullopt;
+    }
+    return mem::safe_read<float>(*m + sm::extra + category * sm::entry_stride);
+}
+
+bool set_category_speed(uint32_t category, float value) {
+    namespace sm = offsets::SpeedManager;
+    if (!core::game_thread::is_game_thread() || !(value >= MIN_SPEED && value <= MAX_SPEED) || !category_speed(category)) {
+        return false;
+    }
+    return mem::safe_write(*speed_manager() + sm::extra + category * sm::entry_stride, value);
+}
+
 std::optional<bool> is_loading() {
     if (addresses::loading_flag == nullptr) {
         return std::nullopt;

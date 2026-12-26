@@ -13,7 +13,7 @@ hardcoded offsets.
 3. **Core** (`src/core/`): HookManager (SafetyHook inline + mid), AnchorResolver (kananlib; Triton optional),
    Addresses (central anchor registry), EventBus (on_frame, on_entity_spawn, on_entity_update, on_input), Log
 4. **Reversed SDK** (`src/sdk/`): Entity, EntityList, Player, Pod, Enemy (base: AutomataMP)
-5. **Loader** (`src/loader/`): dinput8 proxy (forwards to System32\dinput8.dll), DX11 Present/ResizeBuffers hook
+5. **Loader** (`src/loader/`): dinput8 proxy (forwards to System32\dinput8.dll) or YoRHa Protocol mod (YorhaHost), DX11 Present/ResizeBuffers hook
 6. **Game**: NieRAutomata.exe
 
 Other folders: `third_party/` (git submodules), `reference/AutomataMP` (read-only clone, gitignored, not built),
@@ -61,6 +61,27 @@ Options:
   (always refreshes `dinput8.dll` + `autorun/` + the `nierframework/` files of every `mods/<mod>`; `config.ini` only if missing, to keep user edits)
 - `NIERFW_GAME_DIR` (default `C:/Program Files (x86)/Steam/steamapps/common/NieRAutomata`)
 - `NIERFW_WITH_TRITON` (OFF): Triton-backed extras for the resolver/analyzer (not implemented yet; needs z3/capstone/boost, e.g. via vcpkg)
+
+- `NIERFW_DEPLOY_YORHA` (OFF): deploy to `nams/mods/nierframework/` instead of `dinput8.dll`. Without it the deploy never
+  replaces a `dinput8.dll` that isn't ours (YoRHa Protocol puts its own there).
+
+## YoRHa Protocol (src/loader/YorhaHost, YorhaAbi)
+
+- Same DLL, two ways in: named `dinput8.dll` it starts from DllMain; under any other name it waits for the host to call the
+  export `nams_plugin_entry` (before the game starts). A per-process mutex stops a second copy. Package: `build/yorha/<Config>/`.
+- The game may be a module inside the host's exe: NEVER use `GetModuleHandle(nullptr)` for the game, use
+  `core::game_module::module()/base()`. `paths::game_dir()` = the install folder derived from the mod's folder, so
+  `nierframework/` is shared with the normal install.
+- Tick: GameUpdate hook on any thread (the host moves the logic between workers), else the host's update callback (`Host`).
+  DirectInput is hooked in the system DLL (`hook_system_dinput8`), as our proxy exports are not used.
+- TODO(reversing): only tested with the stand-in host (`tools/smoketest/yorha_host.hpp`, `run.ps1 -Yorha`). To validate live:
+  anchors beside the host's own hooks, Present order, input blocking, Mod Menu cards (one owner per script), D3D12 backend.
+
+## Mod settings (src/core/ModSettings, src/api/lua/SettingsBindings, src/ui/ModSettingsPanel)
+
+- `nier.settings.add{title, subtitle, values, options, save, on_change}`: Lua-free store of cards/options (atomics + change queue).
+  Menus (ImGui tab, YoRHa Protocol Mod Menu) never enter Lua; `tick_settings` delivers changes on the game thread, mirrors
+  values the script changed, saves 0.5 s after the last change. Cards are never freed; a reload with the same options reuses them.
 
 ## Install
 
@@ -124,6 +145,14 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   ItemTextTable, every category: items, weapons, chips, Pod programs = items 2001..2024). get_player also has
   `weapons[set].light_name/heavy_name`, `pod_program_names`, `pod_levels` (PodLevels anchor, 1..4) and `pod_skin`/`pod_skin_name`
   (PodSkins anchor: one skin per character shared by its 3 Pods, item id = value + 950, -1 = default). Texts are read from memory, never from asset files.
+- `nier.camera.set_fov/set_distance/set_position/set_look_at/set_rotation/set_frozen` + `clear_*` (core::camera::Override): the game's
+  timed overrides in cCameraGame ({value, seconds}, sdk/Offsets has the evidence), refreshed before every update with 0.25 s.
+  `nier.game.set_category_speed(nier.enums.speed.X, v)` = SpeedManager `extra`. From code, TODO(reversing): validate live.
+- `nier.enums.flag` entries carry `confirmed`; false = meaning not tested yet. Flip it (and the docs) once seen in game.
+- Pl0000+0x170B8 is NOT a combat flag: +0x42DB84 sets it only while the action is 16 (light attack). No combat flag known yet.
+- `nier.motion.load/replace/restore/status` (src/core/MotionOverrides, src/sdk/MotFile): inline hook on the MotionFind anchor
+  (+0x1A0EA0, number -> .mot in memory, called by MotionPlay and 14 other functions). A rule (motion name, optional entity)
+  answers with another number or a loaded .mot (kept in memory for good). TODO(reversing): validate live with a custom file.
 - Framework code calls a game function by name with `sdk::script::call_by_name` / `call_int` (catalog; checks thread,
   class, args; SEH). Lua bindings share `api/lua/LuaUtil.hpp` (require_game_thread, require_finite, vec3_table).
 - `nier.pod` (src/sdk/Pod, src/core/PodHooks): `get([pod])` (A/B/C, nil = active: entity, position, firing), `get_entity`,
@@ -192,7 +221,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
 
 `powershell -ExecutionPolicy Bypass -File tools\run_all_tests.ps1` runs unit tests (`nierfw-tests`),
 `nierfw-analyze --verify` against the installed exe and the smoke test (`tools/smoketest/run.ps1`:
-UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`). Run it before every commit.
+UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`; run a second time with `-Yorha`). Run it before every commit.
 
 ## Input (src/core/InputHooks)
 
@@ -213,7 +242,7 @@ UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`). Run 
   export `nierfw_plugin_initialize(const NierFWPluginInitParam*)`; optional `nierfw_plugin_required_version`.
 - `NierFWFunctions` (C ABI, grows only at the end; check `size`): log, on_frame/on_draw_ui/on_update/
   on_entity_spawn/on_entity_destroy (+remove_callback), is_game_thread, is_menu_open, entity queries by handle,
-  get_anchor(name), shared ImGui context/allocators; 1.1 adds get_player_info / player_set_hp / player_set_money / player_set_pod_program / player_set_weapon; 1.2 adds player_set/get_god_mode, player_set_invincible, player_set/get_flashlight; 1.3 adds on_damage (queued, game thread), player_get_target, entity_set_hp; 1.4 adds virtual buttons / block_* (NIERFW_BUTTON_* = the game's bits), pod_get/set_position/clear_position/set_control/get_control, entity_set_position, entity_set/get_invincible; 1.5 adds inventory_count/inventory_add, item_get_name, get_text and NierFWPlayerInfo.pod_levels/pod_skin (the struct grows: check `size`); 1.6 adds set_model_override/clear_model_overrides/is_model_loaded (plugin rules are kept apart from Lua's: a script reload clears only Lua's, sdk::spawn::Owner), spawn, script_function(name) (native address from the script catalog) and entity_get_behavior (raw object). API version 1.6.
+  get_anchor(name), shared ImGui context/allocators; 1.1 adds get_player_info / player_set_hp / player_set_money / player_set_pod_program / player_set_weapon; 1.2 adds player_set/get_god_mode, player_set_invincible, player_set/get_flashlight; 1.3 adds on_damage (queued, game thread), player_get_target, entity_set_hp; 1.4 adds virtual buttons / block_* (NIERFW_BUTTON_* = the game's bits), pod_get/set_position/clear_position/set_control/get_control, entity_set_position, entity_set/get_invincible; 1.5 adds inventory_count/inventory_add, item_get_name, get_text and NierFWPlayerInfo.pod_levels/pod_skin (the struct grows: check `size`); 1.6 adds set_model_override/clear_model_overrides/is_model_loaded (plugin rules are kept apart from Lua's: a script reload clears only Lua's, sdk::spawn::Owner), spawn, script_function(name) (native address from the script catalog) and entity_get_behavior (raw object); 1.7 adds camera_set_fov/distance/position/look_at/frozen, game_set/get_category_speed and get_game_base. API version 1.7.
 - Plugin callbacks run SEH-guarded: a crashing callback is removed and logged. A crashing/failed init marks
   the plugin failed (shown in the Plugins tab).
 - Example: `examples/example_plugin` (deployed to the game's plugins folder by `nierfw-deploy`).

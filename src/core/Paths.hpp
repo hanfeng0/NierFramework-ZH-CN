@@ -4,7 +4,7 @@
 #include <string>
 
 namespace nierfw::paths {
-// Folder that contains the game executable.
+// Folder that contains the game executable (as told by the mod loader when one hosts the game).
 std::filesystem::path game_dir();
 // <game_dir>/nierframework (created if missing).
 std::filesystem::path framework_dir();

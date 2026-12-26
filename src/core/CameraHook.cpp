@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <mutex>
 
 #include <Windows.h>
@@ -31,6 +32,29 @@ Offset g_script_offset{};
 bool g_script_active{};
 sdk::Vector3f g_script_focus{};
 bool g_focus_active{};
+
+// The game's timed overrides (requested from any thread, written on the camera update's thread).
+struct OverrideSlot {
+    uint32_t value_off, timer_off;
+    int floats; // 0 = timer only
+    bool blocked_by_events;
+    bool wanted{};
+    sdk::Vector3f value{};
+    bool written{}; // our value is in the game's field
+};
+namespace cam_off = sdk::offsets::cCameraGame;
+OverrideSlot g_overrides[] = {
+    // in the order of enum Override; guarded by g_exp_mutex
+    {cam_off::fov_value, cam_off::fov_timer, 1, false},
+    {cam_off::distance_value, cam_off::distance_timer, 1, false},
+    {cam_off::position_value, cam_off::position_timer, 3, true},
+    {cam_off::target_value, cam_off::target_timer, 3, true},
+    {cam_off::rotation_value, cam_off::rotation_timer, 2, false},
+    {0, cam_off::freeze_timer, 0, false},
+};
+static_assert(std::size(g_overrides) == static_cast<size_t>(Override::Count));
+// Longer than any frame, short enough that the game takes over at once if we stop refreshing it.
+constexpr float OVERRIDE_SECONDS = 0.25f;
 
 // Camera subject override. Requested from any thread; everything else lives on the camera update's thread.
 std::atomic<uint32_t> g_subject_request{0};
@@ -252,6 +276,30 @@ void update_subject(uintptr_t self) {
     }
 }
 
+// Before the game's update: refresh the wanted overrides, end the ones no longer wanted.
+void update_overrides(uintptr_t self) {
+    if (addresses::camera_game == nullptr || !addresses::camera_game->ok() || self != *addresses::camera_game->get()) {
+        return;
+    }
+    const bool loading = sdk::game::is_loading().value_or(false);
+    const bool event = sdk::game::flag(sdk::game::FlagGroup::STA, sdk::game::known::STA_EVENT).value_or(false);
+
+    std::scoped_lock _{g_exp_mutex};
+    for (auto& o : g_overrides) {
+        if (o.wanted && !loading && !(event && o.blocked_by_events)) {
+            const float values[] = {o.value.x, o.value.y, o.value.z};
+            bool ok = true;
+            for (int i = 0; i < o.floats; ++i) {
+                ok = ok && mem::safe_write(self + o.value_off + i * sizeof(float), values[i]);
+            }
+            o.written = ok && mem::safe_write(self + o.timer_off, OVERRIDE_SECONDS);
+        } else if (o.written) {
+            mem::safe_write(self + o.timer_off, 0.0f);
+            o.written = false;
+        }
+    }
+}
+
 // void cCameraGame::update(this). Only rcx is used by the function; the other argument registers
 // are forwarded untouched anyway.
 uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr_t a4) {
@@ -260,6 +308,7 @@ uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr
             restore_pair(self, p);
         }
         update_subject(self);
+        update_overrides(self);
     }
 
     const auto result = g_hook->original<decltype(&camera_update_hook)>()(self, a2, a3, a4);
@@ -273,6 +322,7 @@ uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr
     Offset offset{};
     uint32_t copies = 0;
     bool use_focus = false;
+    bool placed = false; // a script placed the camera itself
     sdk::Vector3f focus{};
     {
         std::scoped_lock _{g_exp_mutex};
@@ -286,10 +336,14 @@ uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr
             copies = COPY_1;
             use_focus = g_focus_active;
             focus = g_script_focus;
+            placed = g_overrides[static_cast<size_t>(Override::Position)].written || g_overrides[static_cast<size_t>(Override::LookAt)].written;
         }
     }
 
     const char* skip = source != Source::None ? should_skip(self) : nullptr;
+    if (skip == nullptr && placed) {
+        skip = "a script placed the camera (set_position / set_look_at)";
+    }
     g_source = source;
     g_skip_reason = skip;
 
@@ -345,6 +399,30 @@ void set_script_focus(float x, float y, float z) {
 void clear_script_focus() {
     std::scoped_lock _{g_exp_mutex};
     g_focus_active = false;
+}
+
+void set_override(Override o, float x, float y, float z) {
+    std::scoped_lock _{g_exp_mutex};
+    auto& slot = g_overrides[static_cast<size_t>(o)];
+    slot.value = {x, y, z};
+    slot.wanted = true;
+}
+
+void clear_override(Override o) {
+    std::scoped_lock _{g_exp_mutex};
+    g_overrides[static_cast<size_t>(o)].wanted = false;
+}
+
+bool has_override(Override o) {
+    std::scoped_lock _{g_exp_mutex};
+    return g_overrides[static_cast<size_t>(o)].wanted;
+}
+
+void clear_overrides() {
+    std::scoped_lock _{g_exp_mutex};
+    for (auto& o : g_overrides) {
+        o.wanted = false;
+    }
 }
 
 void set_script_subject(uint32_t entity_handle) {

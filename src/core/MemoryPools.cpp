@@ -6,6 +6,7 @@
 
 #include "Addresses.hpp"
 #include "Config.hpp"
+#include "GameModule.hpp"
 #include "Memory.hpp"
 
 #include "MemoryPools.hpp"
@@ -76,7 +77,7 @@ void apply_at_startup() {
     g_status.requested = true;
 
     if (addresses::memory_pool_setup != nullptr) {
-        addresses::memory_pool_setup->resolve(GetModuleHandleW(nullptr));
+        addresses::memory_pool_setup->resolve(game_module::module());
     }
     std::string error{};
     const auto pools = parse_setup(&error);
