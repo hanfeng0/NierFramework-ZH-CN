@@ -6,7 +6,7 @@
 #include <sol/sol.hpp>
 
 namespace nierfw::lua {
-// nier.settings.add: options of a mod, shown in the "Mod settings" tab and in the YoRHa Protocol Mod Menu.
+// nier.settings.add: options of a mod, shown in the Scripts tab (unless the script draws its own UI) and in the YoRHa Protocol Mod Menu.
 void bind_settings(sol::state& lua, sol::table nier);
 
 // Runs fn(args...) as `script` with the usual error reporting; false if it failed.

@@ -276,7 +276,13 @@ void ScriptRunner::on_draw_ui() {
 
 std::vector<ScriptRunner::ScriptInfo> ScriptRunner::scripts() const {
     std::scoped_lock _{g_lua_mutex};
-    return m_scripts;
+    auto out = m_scripts;
+    if (g_rt) {
+        for (auto& s : out) {
+            s.draws_ui = std::ranges::any_of(g_rt->callbacks.on_draw_ui, [&](const auto& c) { return !c.disabled && c.script == s.name; });
+        }
+    }
+    return out;
 }
 
 size_t ScriptRunner::callback_count() const {

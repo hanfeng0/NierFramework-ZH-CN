@@ -32,6 +32,7 @@ public:
         std::string name;
         bool loaded{};
         std::string error; // load error or the error that disabled one of its callbacks
+        bool draws_ui{};   // has a working nier.on_draw_ui callback (filled by scripts())
     };
     std::vector<ScriptInfo> scripts() const; // copy, thread-safe
     size_t callback_count() const;

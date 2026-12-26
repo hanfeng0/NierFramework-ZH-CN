@@ -80,7 +80,8 @@ Options:
 ## Mod settings (src/core/ModSettings, src/api/lua/SettingsBindings, src/ui/ModSettingsPanel)
 
 - `nier.settings.add{title, subtitle, values, options, save, on_change}`: Lua-free store of cards/options (atomics + change queue).
-  Menus (ImGui tab, YoRHa Protocol Mod Menu) never enter Lua; `tick_settings` delivers changes on the game thread, mirrors
+  Shown in the Scripts tab only for scripts without a working `on_draw_ui` (those draw their own options), always in the YoRHa Mod Menu.
+  Menus never enter Lua; `tick_settings` delivers changes on the game thread, mirrors
   values the script changed, saves 0.5 s after the last change. Cards are never freed; a reload with the same options reuses them.
 
 ## Install

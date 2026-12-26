@@ -8,7 +8,6 @@
 #include "EntityExplorer.hpp"
 #include "GamePanel.hpp"
 #include "LogConsole.hpp"
-#include "ModSettingsPanel.hpp"
 #include "PlayerPanel.hpp"
 #include "PluginsPanel.hpp"
 #include "ScriptsPanel.hpp"
@@ -198,7 +197,6 @@ void draw(bool menu_open) {
             {"selftest: Game", &draw_game_panel},
             {"selftest: Functions", &draw_functions_panel},
             {"selftest: Entities", &draw_entity_explorer},
-            {"selftest: Mod settings", &draw_mod_settings_panel},
             {"selftest: Scripts", &draw_scripts_panel},
             {"selftest: Plugins", &draw_plugins_panel},
             {"selftest: Log", &draw_log_console},
@@ -227,7 +225,6 @@ void draw(bool menu_open) {
                 {"Player", &draw_player_panel},
                 {"Game", &draw_game_panel},
                 {"Functions", &draw_functions_panel},
-                {"Mod settings", &draw_mod_settings_panel},
                 {"Scripts", &draw_scripts_panel},
                 {"Plugins", &draw_plugins_panel},
                 {"Log", &draw_log_console},

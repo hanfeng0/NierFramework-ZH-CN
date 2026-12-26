@@ -5,7 +5,7 @@
 
 #include <imgui.h>
 
-#include "core/GameModule.hpp"
+#include "core/Config.hpp"
 #include "core/ModSettings.hpp"
 
 #include "ModSettingsPanel.hpp"
@@ -82,18 +82,15 @@ void draw_option(ms::Option& o) {
 }
 } // namespace
 
-void draw_mod_settings_panel() {
-    const auto cards = ms::active_cards();
-    if (cards.empty()) {
-        ImGui::TextDisabled("No loaded script declares options (nier.settings.add).");
-        return;
-    }
-    if (const auto* host = core::game_module::host()) {
-        ImGui::TextDisabled("Also in the Mod Menu of %s.", host->name.c_str());
-    }
-    for (auto* card : cards) {
+void draw_script_options(const std::string& script) {
+    // The self test draws every widget, so it needs the headers open.
+    const ImGuiTreeNodeFlags flags = config::get().ui_self_test ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None;
+    for (auto* card : ms::active_cards()) {
+        if (card->owner != script) {
+            continue;
+        }
         ImGui::PushID(card);
-        if (ImGui::CollapsingHeader(card->title.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (ImGui::CollapsingHeader(card->title.c_str(), flags)) {
             if (!card->subtitle.empty()) {
                 ImGui::TextDisabled("%s", card->subtitle.c_str());
             }

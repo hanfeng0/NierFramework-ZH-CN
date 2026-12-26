@@ -1,6 +1,8 @@
 #pragma once
 
+#include <string>
+
 namespace nierfw::ui {
-// "Mod settings" tab: the options scripts declare with nier.settings.add.
-void draw_mod_settings_panel();
+// Scripts tab: the options a script declares with nier.settings.add, one collapsed header per card.
+void draw_script_options(const std::string& script);
 } // namespace nierfw::ui

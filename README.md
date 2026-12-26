@@ -14,7 +14,7 @@ What mods can do today (full reference: [docs/lua-api.html](docs/lua-api.html)):
 - **Entities:** list / spawn, HP, position, invincibility, damage events, meshes, animations (read / play),
   actions, bones, model swap.
 - **Camera:** offset (distance, shoulder, height, pitch, yaw), focus on any world point, FOV, free placement and freeze.
-- **Mod settings:** declare options once; they appear in our menu and in YoRHa Protocol's Mod Menu.
+- **Mod settings:** declare options once; they appear in our Scripts tab and in YoRHa Protocol's Mod Menu.
 - **Animation replacement:** other motions of the character or your own `.mot` files, switched by script.
 - **Weapon and quest names** (`nier.weapon.FAITH`, `nier.quest.AMNESIA`) and side quest progress.
 - **Pod, inventory, game texts, location, game state / speed / flags** and the game's own script functions.
