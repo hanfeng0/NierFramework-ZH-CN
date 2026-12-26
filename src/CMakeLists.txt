@@ -36,6 +36,8 @@ if(MSVC)
 endif()
 
 # --- YoRHa Protocol package: the same DLL under another name + mod.toml, laid out like the game folder ---
+# Configure again when the version changes, so mod.toml follows it.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/Version.hpp)
 file(STRINGS core/Version.hpp _version_line REGEX "NIERFW_VERSION_STRING")
 string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" NIERFW_VERSION "${_version_line}")
 set(NIERFW_YORHA_MOD "${CMAKE_BINARY_DIR}/yorha/$<CONFIG>/nams/mods/nierframework")

@@ -1,3 +1,3 @@
 #pragma once
 
-#define NIERFW_VERSION_STRING "0.1.0-dev"
+#define NIERFW_VERSION_STRING "1.7.0"
