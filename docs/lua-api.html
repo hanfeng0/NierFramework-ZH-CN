@@ -30,6 +30,13 @@
   section > p.lead { color: var(--muted); margin: 0 0 14px; }
   section > h3 { font-size: 15px; margin: 18px 0 4px; }
   ol.uses li { margin: 3px 0; }
+  nav a.feature { margin: 12px 0 4px; padding: 8px 10px; background: var(--accent); color: #fff; font-weight: 600;
+                  letter-spacing: .03em; }
+  nav a.feature:hover { background: var(--ink); }
+  nav a.feature small { display: block; font-weight: 400; font-size: 12px; opacity: .85; }
+  .step { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 10px 16px;
+          margin: 12px 0; }
+  .step > h3 { margin: 0 0 4px; }
   .fn { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line); padding: 12px 16px;
         margin: 10px 0; }
   .fn.game { border-left-color: var(--game); } .fn.any { border-left-color: var(--any); } .fn.ui { border-left-color: var(--ui); }
@@ -63,10 +70,10 @@
 <div class="layout">
 <nav>
   <input id="filter" placeholder="Filter functions..." autocomplete="off">
+  <a class="feature" href="#yorha">YoRHa Protocol<small>Ship your mod for the YoRHa Protocol launcher</small></a>
   <div class="sub">Start</div>
   <a href="#quickstart">Quick start</a>
   <a href="#threads">Threads (read this)</a>
-  <a href="#yorha">YoRHa Protocol mods</a>
   <div class="sub">Modules</div>
   <a href="#callbacks">Callbacks</a>
   <a href="#player">Player</a>
@@ -114,45 +121,111 @@ nier.on_draw_ui(<span class="kw">function</span>()              <span class="com
 </section>
 
 <section id="yorha">
-  <h2>Packaging for YoRHa Protocol</h2>
-  <p class="lead">Writing a mod does not change: a Lua file in <code>nierframework/autorun/</code>. To also offer it
-  to YoRHa Protocol users, add one small text file, <code>mod.toml</code>, and ship a second zip. In YoRHa Protocol's
-  launcher the mod is then listed (as a <b>Scripting</b> mod), can be turned on and off, and the launcher warns when
-  NierFramework is missing.</p>
-  <h3>1. Your mod's folder</h3>
-<pre><code><span class="com">MyMod/                               -- your project folder</span>
-<span class="com">  mod.toml                           -- new: the mod's card for YoRHa Protocol</span>
-<span class="com">  nierframework/autorun/my_mod.lua   -- your script, as always</span>
-<span class="com">  nierframework/plugins/my_mod.dll   -- optional native plugin (C API)</span></code></pre>
-  <h3>2. mod.toml</h3>
-<pre><code>id = <span class="str">"my_mod"</span>                      <span class="com"># lower case, digits and _ only</span>
+  <h2>YoRHa Protocol</h2>
+  <p class="lead">YoRHa Protocol is a mod loader with its own launcher. Many players install mods only through it.
+  A NierFramework mod can be installed there too: the launcher lists it (as a <b>Scripting</b> mod), turns it on and
+  off, and warns when NierFramework is missing. Writing the mod does not change at all; you add one small text file
+  and ship a second zip. This page walks through it from start to end.</p>
+
+  <div class="step">
+  <h3>What the player needs</h3>
+  <p class="uses">NierFramework <b>1.7.1 or newer</b>, installed either way: the <code>NierFramework-x.y.z-YoRHaProtocol.zip</code>
+  dropped on the launcher, or the normal <code>dinput8.dll</code> install. Both load mods from YoRHa Protocol's
+  <code>nams/mods/</code> folder. Say so in your mod's requirements.</p>
+  </div>
+
+  <div class="step">
+  <h3>Step 1: write and test the mod as usual</h3>
+  <p class="uses">Put your script in <code>nierframework/autorun/</code> next to <code>NieRAutomata.exe</code>, test it
+  in game, reload with <b>Scripts &gt; Reload scripts</b>. Nothing on this page changes how a script works.</p>
+  </div>
+
+  <div class="step">
+  <h3>Step 2: lay out your mod's folder</h3>
+  <p class="uses">Keep one folder per mod (your project folder), laid out like the game folder, with
+  <code>mod.toml</code> at the top:</p>
+<pre><code><span class="com">MyMod/</span>
+<span class="com">  mod.toml                           -- the mod's card for YoRHa Protocol (step 3)</span>
+<span class="com">  README.md                          -- optional, goes into the YoRHa Protocol zip</span>
+<span class="com">  nierframework/</span>
+<span class="com">    autorun/my_mod.lua               -- your script(s)</span>
+<span class="com">    plugins/my_mod.dll               -- optional native plugin (C API)</span></code></pre>
+  <p class="uses">Anything your script needs at run time goes inside <code>nierframework/</code>. Files your script
+  writes (settings, logs) go to <code>nier.data_dir()</code>, never next to the script.</p>
+  </div>
+
+  <div class="step">
+  <h3>Step 3: write mod.toml</h3>
+  <p class="uses">A plain text file (UTF-8). Copy this and change the values:</p>
+<pre><code>id = <span class="str">"my_mod"</span>
 display_name = <span class="str">"My Mod"</span>
 version = <span class="str">"1.0.0"</span>
 author = <span class="str">"you"</span>
-requires = [<span class="str">"nierframework"</span>]      <span class="com"># this line makes NierFramework load the folder</span></code></pre>
-  <p class="uses">Use only the keys YoRHa Protocol knows (<code>id</code>, <code>display_name</code>, <code>author</code>,
-  <code>version</code>, <code>issues_url</code>, <code>support_url</code>, <code>nams_min_version</code>,
-  <code>requires</code>, <code>requires_plugins</code>, <code>replaces</code>): with any other key, or a
-  <code>[table]</code>, it skips the whole mod, and NierFramework logs why. Do not set <code>plugin</code>: that DLL
-  would be loaded by YoRHa Protocol itself.</p>
-  <h3>3. The two zips</h3>
+requires = [<span class="str">"nierframework"</span>]</code></pre>
+  <table>
+    <tr><th>Key</th><th>Needed</th><th>What it is</th></tr>
+    <tr><td><code>id</code></td><td>yes</td><td>The mod's id and its folder name in <code>nams/mods/</code>. Lower case
+      letters, digits and <code>_</code> only. Never change it between versions: a new id is a different mod for the launcher.</td></tr>
+    <tr><td><code>display_name</code></td><td>yes</td><td>Name shown in the launcher, in our Scripts tab and in the log.</td></tr>
+    <tr><td><code>version</code></td><td>yes</td><td>Text, in quotes (<code>"1.0.0"</code>, not <code>1.0</code>).
+      Raise it with every release, together with the version you show in your script.</td></tr>
+    <tr><td><code>author</code></td><td>no</td><td>Shown in the launcher.</td></tr>
+    <tr><td><code>requires</code></td><td>yes</td><td><code>["nierframework"]</code>. This line is what makes NierFramework
+      load the folder, and the launcher warns when NierFramework is missing. Add other mod ids if your mod needs them.</td></tr>
+    <tr><td><code>issues_url</code>, <code>support_url</code></td><td>no</td><td>Links shown in the launcher, e.g. your Nexus page.</td></tr>
+  </table>
+  <p class="uses"><b>Only these keys</b> (plus <code>nams_min_version</code>, <code>requires_plugins</code>,
+  <code>replaces</code>, which you won't need). With any other key, a <code>[section]</code> header, or a missing
+  <code>id</code>, YoRHa Protocol skips the whole mod; NierFramework skips it too and writes why in
+  <code>nierframework/log.txt</code>. <b>Never set <code>plugin</code></b>: YoRHa Protocol would load that DLL as one of
+  its own plugins. NierFramework plugins go in <code>nierframework/plugins/</code>.</p>
+  </div>
+
+  <div class="step">
+  <h3>Step 4: make the two zips</h3>
 <pre><code><span class="com">MyMod-1.0.0.zip                      -- normal install: unzip next to NieRAutomata.exe</span>
 <span class="com">  nierframework/autorun/my_mod.lua</span>
 
 <span class="com">MyMod-1.0.0-YoRHaProtocol.zip        -- drop it on the YoRHa Protocol launcher</span>
-<span class="com">  my_mod/mod.toml</span>
+<span class="com">  my_mod/mod.toml                    -- the top folder has the name of your id</span>
+<span class="com">  my_mod/README.md</span>
 <span class="com">  my_mod/nierframework/autorun/my_mod.lua</span>
-<span class="com">  my_mod/data/core/                  -- an EMPTY folder (see below)</span></code></pre>
-  <p class="uses">The launcher only accepts a mod with files it knows (a DLL, game data in <code>data/</code>,
-  <code>entities/</code>); a mod made only of scripts is refused. The empty <code>data/core/</code> folder makes it
-  accept the zip and list the mod as a <b>Scripting</b> mod. An empty folder holds no game file, so nothing in the
-  game changes. Keep it empty.</p>
-  <p class="uses"><b>Tool:</b> the NierFramework source has <code>tools/package_mod.ps1 -Mod &lt;folder&gt;</code>. It
-  checks <code>mod.toml</code> like YoRHa Protocol does and writes both zips into <code>build/dist/</code> (README /
-  LICENSE go into the YoRHa Protocol one; <code>.cfg</code> settings and logs left by test runs are left out). Any zip
-  tool works too: copy the layout above. Some zip tools drop empty folders: open the zip and check that
-  <code>data/core/</code> is there.</p>
-  <h3>How it loads</h3>
+<span class="com">  my_mod/data/core/                  -- an EMPTY folder</span></code></pre>
+  <p class="uses"><b>Why the empty <code>data/core/</code> folder:</b> the launcher only accepts a mod with files it
+  knows (a DLL, game data in <code>data/</code>, <code>entities/</code>); a mod made only of scripts is refused. The
+  empty folder makes it accept the zip and list the mod as a <b>Scripting</b> mod. An empty folder holds no game file,
+  so nothing in the game changes. Keep it empty: a file in <code>data/</code> would replace a game file.</p>
+  <p class="uses"><b>By hand:</b> make a folder named like your <code>id</code>, put <code>mod.toml</code>, your
+  <code>nierframework/</code> folder and an empty <code>data/core/</code> in it, then zip that folder (right click &gt;
+  Compress to ZIP file, or 7-Zip). Open the zip afterwards: the top level must be just the <code>my_mod</code> folder,
+  and <code>data/core/</code> must be there (some zip tools drop empty folders).</p>
+  <p class="uses"><b>With the tool:</b> the NierFramework source has <code>tools/package_mod.ps1</code>. It checks
+  <code>mod.toml</code> like YoRHa Protocol does, then writes both zips into <code>build/dist/</code>, leaving out
+  <code>.cfg</code> settings and logs that test runs may have left. A mod folder with a <code>CMakeLists.txt</code>
+  (a native plugin built with the framework) gets its built DLL in <code>nierframework/plugins/</code>.</p>
+<pre><code>powershell -ExecutionPolicy Bypass -File tools\package_mod.ps1 -Mod mods\MyMod</code></pre>
+  </div>
+
+  <div class="step">
+  <h3>Step 5: test it in the launcher</h3>
+  <ol class="uses">
+    <li>Remove your loose copy from <code>nierframework/autorun/</code> first, or that copy runs instead (see below).</li>
+    <li>Drop the <code>-YoRHaProtocol.zip</code> on the launcher. The mod shows up in its list as a Scripting mod,
+    installed in <code>nams/mods/my_mod/</code>.</li>
+    <li>Start the game. <code>nierframework/log.txt</code> has <code>[Lua] Loaded my_mod.lua (YoRHa Protocol mod My
+    Mod)</code>, and the Scripts tab shows "(YoRHa Protocol mod: My Mod)" next to the file.</li>
+    <li>Turn the mod off in the launcher and start again: the log says it is disabled and the script does not run.</li>
+  </ol>
+  </div>
+
+  <div class="step">
+  <h3>Step 6: publish</h3>
+  <p class="uses">Upload both zips to your mod page (for example as two main files, "Normal install" and "YoRHa
+  Protocol"), and list NierFramework 1.7.1 or newer as a requirement. For an update, raise the version in
+  <code>mod.toml</code> and in your script, and keep the same <code>id</code>.</p>
+  </div>
+
+  <h3>How NierFramework loads these mods</h3>
   <ol class="uses">
     <li>At startup (and on <b>Reload scripts</b>) NierFramework reads every <code>nams/mods/*/mod.toml</code>, with
     YoRHa Protocol and with the normal <code>dinput8.dll</code> install. A mod counts only if its
@@ -162,16 +235,33 @@ requires = [<span class="str">"nierframework"</span>]      <span class="com"># t
     <li>Scripts load in this order: <code>nierframework/autorun/</code> first, then each mod's
     <code>nierframework/autorun/</code>, mods sorted by folder name, files sorted by name. Plugins follow the same
     order.</li>
-    <li>A script with the same file name as one already loaded is not loaded twice (a user who installed the mod both
-    ways): the Scripts tab says why.</li>
+    <li>A script with the same file name as one already loaded is not loaded twice (a player who installed the mod
+    both ways): the loose copy wins, and the Scripts tab says why the other one did not load.</li>
     <li><code>require("name")</code> finds files in your own <code>autorun/</code> folder (and in the other
     folders, <code>nierframework/autorun/</code> first). Every <code>.lua</code> file in <code>autorun/</code> also
     runs on its own, so keep shared modules in a subfolder and <code>require("sub.name")</code> them.</li>
-    <li>Save files under <code>nier.data_dir()</code> (<code>nier.config</code> does): it is the same
-    <code>nierframework/</code> folder in both installs, so settings survive a switch.</li>
+    <li><code>nier.data_dir()</code> (used by <code>nier.config</code>) is the same <code>nierframework/</code> folder in
+    both installs, so a player's settings survive a switch between them.</li>
   </ol>
-  <p class="uses">The Scripts and Plugins tabs show "(YoRHa Protocol mod: <i>name</i>)" next to each file that came from
-  such a mod. The log says what happened to each mod:</p>
+
+  <h3>When something goes wrong</h3>
+  <table>
+    <tr><th>What you see</th><th>Why</th><th>Fix</th></tr>
+    <tr><td>The launcher refuses the zip</td><td>No <code>data/core/</code> folder (or the zip tool dropped it), or
+      the zip's top level is not one folder</td><td>Rebuild the zip as in step 4 and open it to check</td></tr>
+    <tr><td>Listed in the launcher, but the script never runs</td><td><code>requires</code> lacks
+      <code>"nierframework"</code>, or NierFramework is older than 1.7.1 / not installed</td><td>Fix
+      <code>mod.toml</code>; update NierFramework</td></tr>
+    <tr><td><code>[YoRHa mods] my_mod: mod.toml: unknown key ...</code> in the log</td><td>A key YoRHa Protocol does not
+      know (both skip the mod)</td><td>Remove the key (see step 3)</td></tr>
+    <tr><td><code>... has the wrong type</code> in the log</td><td>A value without quotes (<code>version = 1.0</code>) or
+      <code>requires</code> not in <code>[ ]</code></td><td><code>version = "1.0.0"</code>,
+      <code>requires = ["nierframework"]</code></td></tr>
+    <tr><td>"not loaded: a script with this name is already loaded" in the Scripts tab</td><td>The same mod is also
+      installed loose in <code>nierframework/autorun/</code></td><td>Delete one of the two copies</td></tr>
+    <tr><td>"is disabled" in the log</td><td>The mod is turned off in the launcher</td><td>Turn it on, restart the game</td></tr>
+  </table>
+  <p class="uses">The log lines, for reference:</p>
 <pre><code><span class="com">[Lua] Loaded my_mod.lua (YoRHa Protocol mod My Mod)</span>
 <span class="com">[Lua] YoRHa Protocol mod My Mod is disabled (nams/disabled_mods.toml): its scripts are not loaded</span>
 <span class="com">[YoRHa mods] my_mod: mod.toml: unknown key 'description'; YoRHa Protocol skips such a mod, so it is not loaded</span>

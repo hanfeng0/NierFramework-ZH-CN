@@ -9,7 +9,9 @@
 #                                          + README/LICENSE + an empty <id>/data/core/ folder: the launcher only accepts
 #                                          a mod with files it knows (a DLL, data/<game folder>/, entities/); with it the mod
 #                                          is listed as a "Scripting" mod. Nothing is mounted from an empty folder.
-param([Parameter(Mandatory = $true)][string]$Mod, [string]$Out = "")
+# A mod with a CMakeLists.txt (native plugin built with the framework) gets the DLLs of build/mods/<folder>/<Config>/ in
+# nierframework/plugins/: build that config first.
+param([Parameter(Mandatory = $true)][string]$Mod, [string]$Out = "", [string]$Config = "Release")
 
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path (Join-Path $PSScriptRoot "..")
@@ -45,6 +47,13 @@ if ($text -match '(?m)^\s*plugin\s*=') { Fail "mod.toml: no 'plugin' (that DLL w
 $fw = Join-Path $mod "nierframework"
 if (!(Test-Path $fw)) { Fail "$fw is missing" }
 
+$plugins = @()
+if (Test-Path (Join-Path $mod "CMakeLists.txt")) {
+    $built = Join-Path $root "build\mods\$(Split-Path $mod -Leaf)\$Config"
+    $plugins = @(Get-ChildItem (Join-Path $built "*.dll") -ErrorAction SilentlyContinue)
+    if ($plugins.Count -eq 0) { Fail "no plugin DLL in $built (build $Config first)" }
+}
+
 . (Join-Path $PSScriptRoot "Zip.ps1")
 
 $stage = Join-Path ([System.IO.Path]::GetTempPath()) "nierfw-package-$id"
@@ -56,6 +65,12 @@ New-Item -ItemType Directory -Force $normal, $dst, (Join-Path $dst "data\core") 
 Copy-Item $fw $normal -Recurse
 Copy-Item $manifest $dst
 Copy-Item $fw $dst -Recurse
+foreach ($dir in @((Join-Path $normal "nierframework\plugins"), (Join-Path $dst "nierframework\plugins"))) {
+    foreach ($p in $plugins) {
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        Copy-Item $p.FullName $dir
+    }
+}
 foreach ($doc in @("README.md", "README.txt", "LICENSE", "LICENSE.txt")) {
     $p = Join-Path $mod $doc
     if (Test-Path $p) { Copy-Item $p $dst }
