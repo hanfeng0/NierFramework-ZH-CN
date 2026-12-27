@@ -47,9 +47,24 @@ Copy `build/src/<Config>/dinput8.dll` and `data/nierframework/` into the folder 
 NierFramework also runs as a YoRHa Protocol mod (**experimental**: first live run on YoRHa Protocol 5.0 worked, not
 everything is checked yet). The same DLL, named `nierframework.dll`, goes to `nams/mods/nierframework/` with a `mod.toml`:
 copy `build/yorha/<Config>/nams/` into the game folder, or drop the release's YoRHa Protocol zip into the launcher. Don't
-add our `dinput8.dll` (YoRHa Protocol uses that name itself). Scripts and plugins stay in `nierframework/`, the same as
+add our `dinput8.dll` (YoRHa Protocol uses that name itself). Scripts and plugins in `nierframework/` work the same as
 without it. Mod options also show up in YoRHa Protocol's Mod Menu (F11), which is off until turned on in the launcher's
 NAMS tab (`[mod_menu] enabled` in `nams/nams.toml`).
+
+### Mods packaged for YoRHa Protocol
+
+A NierFramework mod can also come as a YoRHa Protocol mod: a folder in `nams/mods/` with a `mod.toml` that says
+`requires = ["nierframework"]`, and the usual `nierframework/autorun/` (scripts) and `nierframework/plugins/` inside it.
+The launcher lists it, can turn it off, and warns when NierFramework is missing. NierFramework loads it with YoRHa Protocol
+and with the normal `dinput8.dll` install.
+
+- **Install:** copy the mod's folder (for example `pod_pilot/`) into `nams/mods/`. Dropping such a zip on the launcher
+  does not work yet: the launcher only accepts mods with files of its own (a DLL, `data/`, ...).
+- **Turn off:** in the launcher, or add `"mods/<folder>"` to `nams/disabled_mods.toml`. Restart the game after.
+- **Same mod installed twice** (loose in `nierframework/autorun/` and in `nams/mods/`): the loose copy runs; the other
+  one is listed in the Scripts tab as not loaded.
+- **Making one:** see "Packaging for YoRHa Protocol" in [docs/lua-api.html](docs/lua-api.html#yorha), and
+  `tools/package_yorha_mod.ps1 -Mod <mod folder>`, which checks the `mod.toml` and builds the zip.
 
 ## Credits
 
