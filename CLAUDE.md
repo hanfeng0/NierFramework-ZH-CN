@@ -76,8 +76,13 @@ Options:
   `nierframework/` is shared with the normal install.
 - Tick: GameUpdate hook on any thread (the host moves the logic between workers), else the host's update callback (`Host`).
   DirectInput is hooked in the system DLL (`hook_system_dinput8`), as our proxy exports are not used.
-- TODO(reversing): only tested with the stand-in host (`tools/smoketest/yorha_host.hpp`, `run.ps1 -Yorha`). To validate live:
-  anchors beside the host's own hooks, Present order, input blocking, Mod Menu cards (one owner per script), D3D12 backend.
+- Live on YoRHa Protocol 5.0 (2026-12-26): loads (game module game.bin, anchors + hooks OK), scripts run, Mod Menu card added,
+  our menu (Insert) works, no crash after the no-exception reads (see Hard rules). The host's Mod Menu is off by default
+  (`nams/nams.toml` `[mod_menu] enabled = false`, launcher NAMS tab); L3+R3 also opens it.
+- Release zip for the launcher's drop install: one `nierframework/` folder with mod.toml + nierframework.dll (+ docs), no
+  config.ini (defaults are used). TODO: drop install not tried in the launcher yet.
+- TODO(reversing): still to validate live: Mod Menu cards shown and edited (one owner per script), input blocking next to the
+  host's own (NAIOM), D3D12 backend, nams.dll proxy mode. Offline: `run.ps1 -Yorha [-GameExe <exe>]` (stand-in host).
 
 ## Mod settings (src/core/ModSettings, src/api/lua/SettingsBindings, src/ui/ModSettingsPanel)
 

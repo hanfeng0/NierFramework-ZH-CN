@@ -44,9 +44,12 @@ Copy `build/src/<Config>/dinput8.dll` and `data/nierframework/` into the folder 
 
 ### With YoRHa Protocol
 
-NierFramework also runs as a YoRHa Protocol mod (**experimental**: not tested in-game yet). Copy
-`build/yorha/<Config>/nams/` and `data/nierframework/` into the game folder, without our `dinput8.dll` (YoRHa Protocol
-uses that name itself). Scripts and plugins stay in `nierframework/`, the same as without it.
+NierFramework also runs as a YoRHa Protocol mod (**experimental**: first live run on YoRHa Protocol 5.0 worked, not
+everything is checked yet). The same DLL, named `nierframework.dll`, goes to `nams/mods/nierframework/` with a `mod.toml`:
+copy `build/yorha/<Config>/nams/` into the game folder, or drop the release's YoRHa Protocol zip into the launcher. Don't
+add our `dinput8.dll` (YoRHa Protocol uses that name itself). Scripts and plugins stay in `nierframework/`, the same as
+without it. Mod options also show up in YoRHa Protocol's Mod Menu (F11), which is off until turned on in the launcher's
+NAMS tab (`[mod_menu] enabled` in `nams/nams.toml`).
 
 ## Credits
 
