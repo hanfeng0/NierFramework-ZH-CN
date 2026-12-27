@@ -81,6 +81,12 @@ Options:
   (`nams/nams.toml` `[mod_menu] enabled = false`, launcher NAMS tab); L3+R3 also opens it.
 - Release zip for the launcher's drop install: one `nierframework/` folder with mod.toml + nierframework.dll (+ docs), no
   config.ini (defaults are used). TODO: drop install not tried in the launcher yet.
+- Framework mods as YP mods (src/core/YorhaMods): `nams/mods/<folder>/mod.toml` with `requires = ["nierframework"]` + the usual
+  `nierframework/autorun/*.lua` / `nierframework/plugins/*.dll` inside; loaded after our own folders in BOTH install modes, skipped when
+  listed in `nams/disabled_mods.toml` (prefix match, like the launcher). The host skips a mod.toml with an unknown key / a [table] /
+  no id (launcher crate yp_mods/manifest.rs), so we skip it too and log why: never add keys of our own. Same script/plugin file name
+  twice = loaded once. Package: `tools/package_yorha_mod.ps1 -Mod mods/<repo>` (mod.toml at the mod repo root). The launcher's
+  drop install rejects a scripts-only zip (classify_kind -> Unknown): manual copy until the launcher accepts it.
 - TODO(reversing): still to validate live: Mod Menu cards shown and edited (one owner per script), input blocking next to the
   host's own (NAIOM), D3D12 backend, nams.dll proxy mode. Offline: `run.ps1 -Yorha [-GameExe <exe>]` (stand-in host).
 

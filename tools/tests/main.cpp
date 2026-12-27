@@ -2,6 +2,8 @@
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <optional>
 #include <span>
@@ -20,6 +22,7 @@
 #include "core/Memory.hpp"
 #include "core/ModSettings.hpp"
 #include "core/ScriptFunctionTable.hpp"
+#include "core/YorhaMods.hpp"
 #include "nierframework/API.h"
 #include "sdk/Enums.hpp"
 #include "sdk/MemoryPools.hpp"
@@ -485,6 +488,69 @@ void test_keys() {
     check(XINPUT_GAMEPAD_LEFT_THUMB == 0x0040 && XINPUT_GAMEPAD_A == 0x1000, "gamepad: XInput bit values");
 }
 
+// YoRHa Protocol mod folders (mod.toml + disabled_mods.toml), core/YorhaMods.
+void test_yorha_mods() {
+    namespace ym = nierfw::core::yorha_mods;
+
+    const auto m = ym::parse_manifest("\xEF\xBB\xBF# Pod Pilot\nid = \"pod_pilot\"  # comment\ndisplay_name = 'Pod Pilot'\n"
+                                      "version = \" 1.1.0 \"\nrequires = [\n  \"nierframework\", # the framework\n  \"other\",\n]\n");
+    check(m.has_value() && m->problem.empty(), "manifest: valid one has no problem");
+    check(m && m->id == "pod_pilot" && m->display_name == "Pod Pilot" && m->version == "1.1.0", "manifest: text keys (trimmed, both quotes)");
+    check(m && m->required == std::vector<std::string>{"nierframework", "other"}, "manifest: multi-line requires array");
+
+    const auto esc = ym::parse_manifest("id = \"a\\\"b\"\n");
+    check(esc && esc->id == "a\"b", "manifest: escaped quote");
+    check(!ym::parse_manifest("id = = 1"), "manifest: broken TOML is unreadable");
+    check(!ym::parse_manifest("id = \"x"), "manifest: unterminated string is unreadable");
+    check(!ym::parse_manifest("id = \"x\" version = \"1\""), "manifest: two values on one line");
+
+    // What makes the host skip a mod (same rules as the launcher's manifest check).
+    const auto unknown = ym::parse_manifest("id = \"a\"\ndescription = \"x\"\n");
+    check(unknown && unknown->problem.find("description") != std::string::npos, "manifest: unknown key is a problem");
+    const auto wrong = ym::parse_manifest("id = \"a\"\nversion = 1.0\n");
+    check(wrong && wrong->problem.find("version") != std::string::npos, "manifest: number version is a wrong type");
+    const auto wrong_list = ym::parse_manifest("id = \"a\"\nrequires = \"nierframework\"\n");
+    check(wrong_list && !wrong_list->problem.empty(), "manifest: requires must be an array");
+    const auto mixed = ym::parse_manifest("id = \"a\"\nrequires = [\"b\", 3]\n");
+    check(mixed && !mixed->problem.empty(), "manifest: array with a number is a wrong type");
+    const auto nested = ym::parse_manifest("[mod]\nid = \"cool\"\n");
+    check(nested && !nested->problem.empty(), "manifest: [mod] table is a problem");
+    const auto no_id = ym::parse_manifest("display_name = \"x\"\n");
+    check(no_id && no_id->problem == "no id", "manifest: missing id");
+
+    const auto disabled = ym::parse_disabled("# header\ndisabled = [\"mods\\\\Alpha/\", \" mods/beta \", \"\"]\n");
+    check(disabled == std::vector<std::string>{"mods/Alpha", "mods/beta"}, "disabled: entries normalized, empty dropped");
+    check(ym::parse_disabled("disabled = = [").empty(), "disabled: broken file lists nothing");
+    check(ym::is_disabled(disabled, "mods/alpha") && ym::is_disabled(disabled, "mods/alpha/nierframework"), "disabled: prefix + case");
+    check(!ym::is_disabled(disabled, "mods/alphabet") && !ym::is_disabled(disabled, "mods"), "disabled: segment boundaries");
+
+    check(ym::nams_id("My-Cool Mod") == "my_cool_mod" && ym::nams_id("NierFramework") == "nierframework", "nams_id");
+
+    // scan() on a temporary nams/ folder.
+    const auto root = std::filesystem::temp_directory_path() / L"nierfw-tests-yorha";
+    std::error_code ec{};
+    std::filesystem::remove_all(root, ec);
+    const auto write = [&](const std::filesystem::path& rel, const char* text) {
+        std::filesystem::create_directories((root / rel).parent_path(), ec);
+        std::ofstream{root / rel, std::ios::binary} << text;
+    };
+    write(L"mods/pod_pilot/mod.toml", "id = \"pod_pilot\"\ndisplay_name = \"Pod Pilot\"\nrequires = [\"NierFramework\"]\n");
+    write(L"mods/off/mod.toml", "id = \"off\"\nrequires = [\"nierframework\"]\n");
+    write(L"mods/bad/mod.toml", "id = \"bad\"\nrequires = [\"nierframework\"]\nlua = \"yes\"\n");
+    write(L"mods/dream/mod.toml", "id = \"dream\"\nplugin = \"dream_plugin.dll\"\n");
+    write(L"mods/nierframework/mod.toml", "id = \"nierframework\"\nplugin = \"nierframework.dll\"\n");
+    write(L"mods/_hidden/mod.toml", "id = \"hidden\"\nrequires = [\"nierframework\"]\n");
+    write(L"mods/no_manifest/readme.txt", "x");
+    write(L"disabled_mods.toml", "disabled = [\"mods/off\"]\n");
+    const auto mods = ym::scan(root);
+    check(mods.size() == 2 && mods[0].folder == "off" && mods[1].folder == "pod_pilot", "scan: only valid framework mods, sorted");
+    check(mods.size() == 2 && mods[0].disabled && !mods[1].disabled, "scan: disabled_mods.toml");
+    check(mods.size() == 2 && mods[1].label() == "Pod Pilot" && mods[0].label() == "off", "scan: label");
+    check(mods.size() == 2 && mods[1].autorun_dir() == root / L"mods/pod_pilot/nierframework/autorun", "scan: autorun dir");
+    check(ym::scan(root / L"missing").empty(), "scan: no nams folder");
+    std::filesystem::remove_all(root, ec);
+}
+
 int main() {
     spdlog::set_default_logger(std::make_shared<spdlog::logger>("tests", std::make_shared<spdlog::sinks::null_sink_mt>()));
 
@@ -502,6 +568,7 @@ int main() {
     test_memory_pools();
     test_gamepad();
     test_keys();
+    test_yorha_mods();
 
     std::printf("%d passed, %d failed\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;

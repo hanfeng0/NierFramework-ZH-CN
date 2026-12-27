@@ -18,6 +18,7 @@
 #include "core/EventBus.hpp"
 #include "core/GameThread.hpp"
 #include "core/Paths.hpp"
+#include "core/YorhaMods.hpp"
 #include "sdk/EntityList.hpp"
 
 #include "ScriptRunner.hpp"
@@ -152,36 +153,73 @@ void ScriptRunner::load_all() {
     std::error_code ec{};
     std::filesystem::create_directories(dir, ec);
 
-    std::vector<std::filesystem::path> files{};
-    for (const auto& entry : std::filesystem::directory_iterator{dir, ec}) {
-        if (entry.is_regular_file() && entry.path().extension() == L".lua") {
-            files.push_back(entry.path());
+    // nierframework/autorun first, then the autorun/ of every YoRHa Protocol mod that requires the framework.
+    struct Source {
+        std::filesystem::path dir;
+        std::string mod; // display name of the YoRHa Protocol mod, empty = nierframework/autorun
+    };
+    std::vector<Source> sources{{dir, {}}};
+    for (const auto& mod : core::yorha_mods::scan(paths::nams_dir())) {
+        if (mod.disabled) {
+            spdlog::info("[Lua] YoRHa Protocol mod {} is disabled (nams/disabled_mods.toml): its scripts are not loaded", mod.label());
+        } else if (std::filesystem::is_directory(mod.autorun_dir(), ec)) {
+            sources.push_back({mod.autorun_dir(), mod.label()});
         }
     }
-    std::sort(files.begin(), files.end()); // deterministic load order
 
-    // Let scripts require() siblings in autorun/.
-    lua["package"]["path"] = paths::to_utf8(dir / L"?.lua") + ";" + lua["package"]["path"].get<std::string>();
+    // Let scripts require() siblings in their autorun/ (searched in this order: nierframework/autorun first).
+    std::string package_path{};
+    for (const auto& source : sources) {
+        package_path += paths::to_utf8(source.dir / L"?.lua") + ";";
+    }
+    lua["package"]["path"] = package_path + lua["package"]["path"].get<std::string>();
 
-    for (const auto& file : files) {
-        ScriptInfo info{paths::to_utf8(file.filename())};
-        g_rt->current_script = info.name;
-
-        const auto result = lua.safe_script_file(paths::to_utf8(file), sol::script_pass_on_error);
-        if (result.valid()) {
-            info.loaded = true;
-            spdlog::info("[Lua] Loaded {}", info.name);
-        } else {
-            const sol::error err = result;
-            info.error = err.what();
-            spdlog::error("[Lua] Failed to load {}: {}", info.name, info.error);
+    for (const auto& source : sources) {
+        std::vector<std::filesystem::path> files{};
+        for (const auto& entry : std::filesystem::directory_iterator{source.dir, ec}) {
+            if (entry.is_regular_file() && entry.path().extension() == L".lua") {
+                files.push_back(entry.path());
+            }
         }
+        std::sort(files.begin(), files.end()); // deterministic load order
 
-        m_scripts.push_back(std::move(info));
+        for (const auto& file : files) {
+            ScriptInfo info{paths::to_utf8(file.filename())};
+            info.mod = source.mod;
+
+            // Script names key settings, configs and the UI: the same file installed twice is loaded once.
+            const auto same = std::ranges::find_if(m_scripts, [&](const ScriptInfo& s) { return s.name == info.name; });
+            if (same != m_scripts.end()) {
+                info.error = "not loaded: a script with this name is already loaded from " +
+                             (same->mod.empty() ? std::string{"nierframework/autorun"} : same->mod) + " (installed twice?)";
+                spdlog::warn("[Lua] {} ({}): {}", info.name, info.mod, info.error);
+                info.name += " [" + info.mod + "]"; // never shares a name with the loaded one
+                m_scripts.push_back(std::move(info));
+                continue;
+            }
+
+            g_rt->current_script = info.name;
+            const auto result = lua.safe_script_file(paths::to_utf8(file), sol::script_pass_on_error);
+            if (result.valid()) {
+                info.loaded = true;
+                if (info.mod.empty()) {
+                    spdlog::info("[Lua] Loaded {}", info.name);
+                } else {
+                    spdlog::info("[Lua] Loaded {} (YoRHa Protocol mod {})", info.name, info.mod);
+                }
+            } else {
+                const sol::error err = result;
+                info.error = err.what();
+                spdlog::error("[Lua] Failed to load {}: {}", info.name, info.error);
+            }
+
+            m_scripts.push_back(std::move(info));
+        }
     }
 
     g_rt->current_script.clear();
-    spdlog::info("[Lua] {} script(s) loaded from {}", m_scripts.size(), paths::to_utf8(dir));
+    spdlog::info("[Lua] {} script(s) loaded from {} and {} YoRHa Protocol mod folder(s)", m_scripts.size(), paths::to_utf8(dir),
+        sources.size() - 1);
 }
 
 void ScriptRunner::deliver_entity_events() {

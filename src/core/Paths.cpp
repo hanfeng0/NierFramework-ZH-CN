@@ -23,6 +23,8 @@ std::filesystem::path framework_dir() {
     return dir;
 }
 
+std::filesystem::path nams_dir() { return game_dir() / L"nams"; }
+
 std::string to_utf8(const std::filesystem::path& p) {
     const auto& w = p.native();
     if (w.empty()) {

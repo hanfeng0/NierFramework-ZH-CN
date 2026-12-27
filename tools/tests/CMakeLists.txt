@@ -6,6 +6,7 @@ add_executable(nierfw-tests
     ${CMAKE_SOURCE_DIR}/src/core/Memory.cpp
     ${CMAKE_SOURCE_DIR}/src/core/ModSettings.cpp
     ${CMAKE_SOURCE_DIR}/src/core/ScriptFunctionTable.cpp
+    ${CMAKE_SOURCE_DIR}/src/core/YorhaMods.cpp
     ${CMAKE_SOURCE_DIR}/src/core/AnchorResolver.cpp
     ${CMAKE_SOURCE_DIR}/src/core/Addresses.cpp
     ${CMAKE_SOURCE_DIR}/src/sdk/MemoryPools.cpp

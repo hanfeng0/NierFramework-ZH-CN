@@ -33,7 +33,8 @@ void draw_scripts_panel() {
         runner.request_reload();
     }
     ImGui::SameLine();
-    ImGui::TextDisabled("%zu script(s), %lld with errors - folder: nierframework/autorun", scripts.size(), static_cast<long long>(failed));
+    ImGui::TextDisabled("%zu script(s), %lld with errors - folders: nierframework/autorun and YoRHa Protocol mods", scripts.size(),
+        static_cast<long long>(failed));
 
     for (const auto& s : scripts) {
         if (!s.loaded || !s.error.empty()) {
@@ -44,6 +45,10 @@ void draw_scripts_panel() {
         for (const auto& s : scripts) {
             if (s.loaded) {
                 ImGui::BulletText("%s", s.name.c_str());
+                if (!s.mod.empty()) {
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("(YoRHa Protocol mod: %s)", s.mod.c_str());
+                }
             }
         }
         ImGui::TreePop();

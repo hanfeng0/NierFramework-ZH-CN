@@ -64,6 +64,7 @@
   <div class="sub">Start</div>
   <a href="#quickstart">Quick start</a>
   <a href="#threads">Threads (read this)</a>
+  <a href="#yorha">YoRHa Protocol mods</a>
   <div class="sub">Modules</div>
   <a href="#callbacks">Callbacks</a>
   <a href="#player">Player</a>
@@ -108,6 +109,34 @@ nier.on_draw_ui(<span class="kw">function</span>()              <span class="com
 <span class="kw">end</span>)</code></pre>
   <p class="uses">A callback that throws an error is disabled (shown in the Scripts tab) and the others keep running.
   Scripts are trusted like native plugins: <code>io</code> and <code>os</code> are available.</p>
+</section>
+
+<section id="yorha">
+  <h2>Packaging for YoRHa Protocol</h2>
+  <p class="lead">The same mod can also be a YoRHa Protocol mod. Its launcher lists it, warns when NierFramework is
+  missing, and turns it on or off. Put a <code>mod.toml</code> next to your <code>nierframework/</code> folder:</p>
+<pre><code><span class="com">nams/mods/my_mod/                    -- installed folder (or the root of your zip)</span>
+<span class="com">  mod.toml</span>
+<span class="com">  nierframework/autorun/my_mod.lua   -- scripts, same layout as a normal install</span>
+<span class="com">  nierframework/plugins/my_mod.dll   -- optional native plugins (C API)</span>
+
+<span class="com"># mod.toml</span>
+id = <span class="str">"my_mod"</span>                      <span class="com"># lower case, digits and _ only</span>
+display_name = <span class="str">"My Mod"</span>
+version = <span class="str">"1.0.0"</span>
+author = <span class="str">"you"</span>
+requires = [<span class="str">"nierframework"</span>]      <span class="com"># this line makes NierFramework load the folder</span></code></pre>
+  <p class="uses">NierFramework loads these scripts with YoRHa Protocol and with the normal <code>dinput8.dll</code>
+  install. It skips mods listed in <code>nams/disabled_mods.toml</code>. Use only the keys YoRHa Protocol knows
+  (<code>id</code>, <code>display_name</code>, <code>author</code>, <code>version</code>, <code>issues_url</code>,
+  <code>support_url</code>, <code>nams_min_version</code>, <code>requires</code>, <code>requires_plugins</code>,
+  <code>replaces</code>): with any other key, or a <code>[table]</code>, it skips the whole mod, and NierFramework logs
+  why. Do not set <code>plugin</code>: that DLL would be loaded by YoRHa Protocol itself.</p>
+  <p class="uses">A script with the same file name as one already loaded from <code>nierframework/autorun/</code> is
+  not loaded twice (the Scripts tab says why). Keep saving files under <code>nier.data_dir()</code>: it is the same
+  folder in both installs.</p>
+  <p class="uses"><b>Note:</b> the launcher does not install a zip that holds only scripts when it is dropped on it
+  yet. Copy the folder into <code>nams/mods/</code> by hand.</p>
 </section>
 
 <section id="threads">

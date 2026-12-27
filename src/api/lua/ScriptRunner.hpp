@@ -5,7 +5,8 @@
 #include <vector>
 
 namespace nierfw::lua {
-// Owns the Lua state and every script in nierframework/autorun/*.lua.
+// Owns the Lua state and every script in nierframework/autorun/*.lua and in the nierframework/autorun/ folder of
+// YoRHa Protocol mods that require the framework (core/YorhaMods).
 //
 // THREADING: Lua runs on two threads, always under one (recursive) mutex:
 //   render thread: on_frame, on_draw_ui, on_input (queued from the window thread)
@@ -30,6 +31,7 @@ public:
 
     struct ScriptInfo {
         std::string name;
+        std::string mod; // YoRHa Protocol mod it comes from (display name), empty = nierframework/autorun
         bool loaded{};
         std::string error; // load error or the error that disabled one of its callbacks
         bool draws_ui{};   // has a working nier.on_draw_ui callback (filled by scripts())

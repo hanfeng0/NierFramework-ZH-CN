@@ -8,6 +8,7 @@
 #include <spdlog/spdlog.h>
 
 #include "core/Paths.hpp"
+#include "core/YorhaMods.hpp"
 
 #include "PluginApi.hpp"
 #include "SehInvoke.hpp"
@@ -68,27 +69,59 @@ void load_all() {
     std::error_code ec{};
     std::filesystem::create_directories(dir, ec);
 
-    std::vector<std::filesystem::path> files{};
-    for (const auto& entry : std::filesystem::directory_iterator{dir, ec}) {
-        if (entry.is_regular_file() && entry.path().extension() == L".dll") {
-            files.push_back(entry.path());
+    // nierframework/plugins first, then nierframework/plugins/ of every YoRHa Protocol mod that requires the framework
+    // (not its mod.toml `plugin`: that one is for the host).
+    struct Source {
+        std::filesystem::path dir;
+        std::string mod;
+    };
+    std::vector<Source> sources{{dir, {}}};
+    for (const auto& mod : core::yorha_mods::scan(paths::nams_dir())) {
+        if (!mod.disabled && std::filesystem::is_directory(mod.plugins_dir(), ec)) {
+            sources.push_back({mod.plugins_dir(), mod.label()});
         }
     }
-    std::sort(files.begin(), files.end());
 
-    for (const auto& file : files) {
-        auto info = load_one(file);
-        if (info.initialized) {
-            spdlog::info("[Plugin] Loaded {}", info.name);
-        } else {
-            spdlog::error("[Plugin] {}: {}", info.name, info.error);
+    size_t count = 0;
+    for (const auto& source : sources) {
+        std::vector<std::filesystem::path> files{};
+        for (const auto& entry : std::filesystem::directory_iterator{source.dir, ec}) {
+            if (entry.is_regular_file() && entry.path().extension() == L".dll") {
+                files.push_back(entry.path());
+            }
         }
+        std::sort(files.begin(), files.end());
 
-        std::scoped_lock _{g_mutex};
-        g_plugins.push_back(std::move(info));
+        for (const auto& file : files) {
+            const auto name = paths::to_utf8(file.filename());
+            PluginInfo info{};
+            {
+                std::scoped_lock _{g_mutex};
+                if (std::ranges::any_of(g_plugins, [&](const PluginInfo& p) { return p.name == name; })) {
+                    info.name = name + " [" + source.mod + "]";
+                    info.mod = source.mod;
+                    info.error = "not loaded: a plugin with this name is already loaded (installed twice?)";
+                    spdlog::warn("[Plugin] {}: {}", info.name, info.error);
+                    g_plugins.push_back(std::move(info));
+                    continue;
+                }
+            }
+
+            info = load_one(file);
+            info.mod = source.mod;
+            ++count;
+            if (info.initialized) {
+                spdlog::info("[Plugin] Loaded {}{}", info.name, info.mod.empty() ? "" : " (YoRHa Protocol mod " + info.mod + ")");
+            } else {
+                spdlog::error("[Plugin] {}: {}", info.name, info.error);
+            }
+
+            std::scoped_lock _{g_mutex};
+            g_plugins.push_back(std::move(info));
+        }
     }
 
-    spdlog::info("[Plugin] {} plugin(s) in {}", files.size(), paths::to_utf8(dir));
+    spdlog::info("[Plugin] {} plugin(s) in {} and {} YoRHa Protocol mod folder(s)", count, paths::to_utf8(dir), sources.size() - 1);
 }
 
 std::vector<PluginInfo> plugins() {

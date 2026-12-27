@@ -43,6 +43,20 @@ foreach ($plugin in @("build\examples\example_plugin\$Config\example_plugin.dll"
     if (!(Test-Path $path)) { Write-Host "Missing $path (build first)"; exit 2 }
     Copy-Item $path (Join-Path $fw "plugins")
 }
+# YoRHa Protocol mods that carry framework scripts (core/YorhaMods): nams/ next to nierframework/
+$nams = Join-Path (Split-Path $fw) "nams"
+foreach ($m in @("zz_yp_script_mod", "zz_yp_disabled", "zz_yp_bad_manifest")) {
+    $dir = Join-Path $nams "mods\$m"
+    if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+    New-Item -ItemType Directory -Force (Join-Path $dir "nierframework\autorun") | Out-Null
+    "nier.log('SMOKETEST yorha mod script $m loaded')" | Set-Content -Encoding ascii (Join-Path $dir "nierframework\autorun\zz_yp_$m.lua")
+    "nier.log('SMOKETEST duplicate script ran')" | Set-Content -Encoding ascii (Join-Path $dir "nierframework\autorun\zz_test_errors.lua")
+    $extra = if ($m -eq "zz_yp_bad_manifest") { "`r`ndescription = `"not a key the host knows`"" } else { "" }
+    "id = `"$m`"`r`ndisplay_name = `"Smoke $m`"`r`nversion = `"1.0.0`"`r`nrequires = [`"nierframework`"]$extra`r`n" |
+        Set-Content -Encoding ascii (Join-Path $dir "mod.toml")
+}
+"disabled = [`"mods/zz_yp_disabled`"]`r`n" | Set-Content -Encoding ascii (Join-Path $nams "disabled_mods.toml")
+
 "[General]`r`nConsole=0`r`nLogLevel=1`r`n[Debug]`r`nUiSelfTest=1`r`nForcePresentTick=1`r`nMenuOpenOnStart=1`r`n[Memory]`r`nLimitBreak=1`r`n" | Set-Content -Encoding ascii (Join-Path $fw "config.ini")
 
 $arguments = "`"$dll`""
@@ -147,6 +161,13 @@ $required += @(
     "SMOKETEST camera overrides frozen =\s+true\s+bad args rejected =\s+true\s+true\s+true\s+true",
     "SMOKETEST camera overrides cleared =\s+true\s+flag confirmed =\s+true\s+false"
 )
+$required += @(
+    "\[Lua\] Loaded zz_yp_zz_yp_script_mod\.lua \(YoRHa Protocol mod Smoke zz_yp_script_mod\)",
+    "SMOKETEST yorha mod script zz_yp_script_mod loaded",
+    "\[Lua\] YoRHa Protocol mod Smoke zz_yp_disabled is disabled",
+    "\[YoRHa mods\] zz_yp_bad_manifest: mod\.toml: unknown key 'description'",
+    "\[Lua\] zz_test_errors\.lua \(Smoke zz_yp_script_mod\): not loaded: a script with this name is already loaded"
+)
 if ($Yorha) {
     # The logic runs on the host's worker threads, so the tick must come from its update callback.
     $required = $required | Where-Object { $_ -notmatch "None -> Present" }
@@ -180,7 +201,10 @@ $forbidden = @(
     "Exception in on_present",
     "unexpected exception",
     "\[UI\] .*failed",
-    "\[critical\]"
+    "\[critical\]",
+    "SMOKETEST yorha mod script zz_yp_disabled loaded",
+    "SMOKETEST yorha mod script zz_yp_bad_manifest loaded",
+    "SMOKETEST duplicate script ran"
 )
 foreach ($f in $forbidden) { Check "log lacks /$f/" (-not ($log -match $f)) }
 
