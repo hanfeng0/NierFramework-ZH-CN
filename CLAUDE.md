@@ -85,8 +85,10 @@ Options:
   `nierframework/autorun/*.lua` / `nierframework/plugins/*.dll` inside; loaded after our own folders in BOTH install modes, skipped when
   listed in `nams/disabled_mods.toml` (prefix match, like the launcher). The host skips a mod.toml with an unknown key / a [table] /
   no id (launcher crate yp_mods/manifest.rs), so we skip it too and log why: never add keys of our own. Same script/plugin file name
-  twice = loaded once. Package: `tools/package_yorha_mod.ps1 -Mod mods/<repo>` (mod.toml at the mod repo root). The launcher's
-  drop install rejects a scripts-only zip (classify_kind -> Unknown): manual copy until the launcher accepts it.
+  twice = loaded once. Package: `tools/package_mod.ps1 -Mod mods/<repo>` (mod.toml at the mod repo root) -> normal zip +
+  `-YoRHaProtocol.zip`; framework release: `tools/package_framework.ps1` (after a Release build). The launcher's drop install
+  rejects a scripts-only zip (classify_kind -> Unknown), so the YP zip carries an EMPTY `<id>/data/core/` folder: accepted, listed
+  as a "Scripting" mod (validated live 2026-12-27). A launcher PR accepting script-only mods would make it unnecessary.
 - TODO(reversing): still to validate live: Mod Menu cards shown and edited (one owner per script), input blocking next to the
   host's own (NAIOM), D3D12 backend, nams.dll proxy mode. Offline: `run.ps1 -Yorha [-GameExe <exe>]` (stand-in host).
 

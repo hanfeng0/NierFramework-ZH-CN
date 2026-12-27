@@ -1,10 +1,14 @@
-# Packages a NierFramework mod as a YoRHa Protocol mod (zip for the launcher's mod list / a manual install).
-# Usage: powershell -ExecutionPolicy Bypass -File tools\package_yorha_mod.ps1 -Mod mods\NierAutomata-PodPilot [-Out build\dist]
+# Packages a NierFramework mod for Nexus: one zip for the normal install and one for YoRHa Protocol.
+# Usage: powershell -ExecutionPolicy Bypass -File tools\package_mod.ps1 -Mod mods\NierAutomata-PodPilot [-Out build\dist]
 #
 # The mod folder is laid out like the game folder (nierframework/autorun/*.lua, nierframework/plugins/*.dll) and has a
 # mod.toml at its root with the host's keys only, including requires = ["nierframework"] (src/core/YorhaMods.hpp).
-# Result: <Out>/<folder>-<version>-YoRHaProtocol.zip = <id>/mod.toml + <id>/nierframework/** (+ README/LICENSE),
-# installed as nams/mods/<id>/.
+# Results in <Out>:
+#   <folder>-<version>.zip               = nierframework/**                         (unzip next to NieRAutomata.exe)
+#   <folder>-<version>-YoRHaProtocol.zip = <id>/mod.toml + <id>/nierframework/**   (drop on the launcher -> nams/mods/<id>/)
+#                                          + README/LICENSE + an empty <id>/data/core/ folder: the launcher only accepts
+#                                          a mod with files it knows (a DLL, data/<game folder>/, entities/); with it the mod
+#                                          is listed as a "Scripting" mod. Nothing is mounted from an empty folder.
 param([Parameter(Mandatory = $true)][string]$Mod, [string]$Out = "")
 
 $ErrorActionPreference = "Stop"
@@ -41,10 +45,15 @@ if ($text -match '(?m)^\s*plugin\s*=') { Fail "mod.toml: no 'plugin' (that DLL w
 $fw = Join-Path $mod "nierframework"
 if (!(Test-Path $fw)) { Fail "$fw is missing" }
 
-$stage = Join-Path ([System.IO.Path]::GetTempPath()) "nierfw-yp-$id"
+. (Join-Path $PSScriptRoot "Zip.ps1")
+
+$stage = Join-Path ([System.IO.Path]::GetTempPath()) "nierfw-package-$id"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
-$dst = Join-Path $stage $id
-New-Item -ItemType Directory -Force $dst | Out-Null
+$normal = Join-Path $stage "normal"
+$yorha = Join-Path $stage "yorha"
+$dst = Join-Path $yorha $id
+New-Item -ItemType Directory -Force $normal, $dst, (Join-Path $dst "data\core") | Out-Null
+Copy-Item $fw $normal -Recurse
 Copy-Item $manifest $dst
 Copy-Item $fw $dst -Recurse
 foreach ($doc in @("README.md", "README.txt", "LICENSE", "LICENSE.txt")) {
@@ -52,20 +61,13 @@ foreach ($doc in @("README.md", "README.txt", "LICENSE", "LICENSE.txt")) {
     if (Test-Path $p) { Copy-Item $p $dst }
 }
 # Never ship the user's settings or logs that a test run may have left next to the scripts.
-Get-ChildItem $dst -Recurse -Include *.cfg, *.log | Remove-Item -Force
+Get-ChildItem $stage -Recurse -Include *.cfg, *.log | Remove-Item -Force
 
-$zip = Join-Path $Out "$(Split-Path $mod -Leaf)-$version-YoRHaProtocol.zip"
-if (Test-Path $zip) { Remove-Item -Force $zip }
-# Entries with '/' (Compress-Archive of PowerShell 5.1 writes '\', which other unzip tools keep in the file name).
-Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-$archive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Create)
-try {
-    foreach ($f in Get-ChildItem $stage -Recurse -File) {
-        $rel = $f.FullName.Substring($stage.Length).TrimStart('\').Replace('\', '/')
-        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $f.FullName, $rel) | Out-Null
-    }
-} finally {
-    $archive.Dispose()
-}
+$name = Split-Path $mod -Leaf
+$zip_normal = Join-Path $Out "$name-$version.zip"
+$zip_yorha = Join-Path $Out "$name-$version-YoRHaProtocol.zip"
+Write-Zip $normal $zip_normal
+Write-Zip $yorha $zip_yorha
 Remove-Item -Recurse -Force $stage
-Write-Host "Packaged $zip (installs as nams/mods/$id/)"
+Write-Host "Packaged $zip_normal (unzip next to NieRAutomata.exe)"
+Write-Host "Packaged $zip_yorha (drop on the YoRHa Protocol launcher: nams/mods/$id/)"

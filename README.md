@@ -55,16 +55,16 @@ NAMS tab (`[mod_menu] enabled` in `nams/nams.toml`).
 
 A NierFramework mod can also come as a YoRHa Protocol mod: a folder in `nams/mods/` with a `mod.toml` that says
 `requires = ["nierframework"]`, and the usual `nierframework/autorun/` (scripts) and `nierframework/plugins/` inside it.
-The launcher lists it, can turn it off, and warns when NierFramework is missing. NierFramework loads it with YoRHa Protocol
-and with the normal `dinput8.dll` install.
+The launcher lists it as a **Scripting** mod, can turn it off, and warns when NierFramework is missing. NierFramework
+loads it with YoRHa Protocol and with the normal `dinput8.dll` install.
 
-- **Install:** copy the mod's folder (for example `pod_pilot/`) into `nams/mods/`. Dropping such a zip on the launcher
-  does not work yet: the launcher only accepts mods with files of its own (a DLL, `data/`, ...).
+- **Install:** drop the mod's `-YoRHaProtocol.zip` on the launcher (or copy its folder into `nams/mods/`).
 - **Turn off:** in the launcher, or add `"mods/<folder>"` to `nams/disabled_mods.toml`. Restart the game after.
 - **Same mod installed twice** (loose in `nierframework/autorun/` and in `nams/mods/`): the loose copy runs; the other
   one is listed in the Scripts tab as not loaded.
-- **Making one:** see "Packaging for YoRHa Protocol" in [docs/lua-api.html](docs/lua-api.html#yorha), and
-  `tools/package_yorha_mod.ps1 -Mod <mod folder>`, which checks the `mod.toml` and builds the zip.
+- **Making one:** see "Packaging for YoRHa Protocol" in [docs/lua-api.html](docs/lua-api.html#yorha).
+  `tools/package_mod.ps1 -Mod <mod folder>` checks the `mod.toml` and builds both zips (normal + YoRHa Protocol);
+  `tools/package_framework.ps1` does the same for the framework release.
 
 ## Credits
 
