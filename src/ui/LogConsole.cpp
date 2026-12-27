@@ -1,5 +1,6 @@
 #include <imgui.h>
 
+#include "UiWidgets.hpp"
 #include "core/Log.hpp"
 
 #include "LogConsole.hpp"
@@ -26,13 +27,13 @@ bool g_autoscroll{true};
 } // namespace
 
 void draw_log_console() {
-    if (ImGui::Button("Clear")) {
+    if (ni::Button("Clear")) {
         log::clear_lines();
     }
     ImGui::SameLine();
-    ImGui::Checkbox("Auto-scroll", &g_autoscroll);
+    ni::Checkbox("Auto-scroll", &g_autoscroll);
     ImGui::SameLine();
-    g_filter.Draw("Filter", 200.0f);
+    ni::FilterDraw(g_filter, "Filter", 200.0f);
 
     ImGui::BeginChild("log_lines", ImVec2{0, 0}, ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
 

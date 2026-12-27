@@ -3,6 +3,7 @@
 
 #include <imgui.h>
 
+#include "UiWidgets.hpp"
 #include "AnchorsPanel.hpp"
 #include "CameraPanel.hpp"
 #include "EntityExplorer.hpp"
@@ -41,17 +42,17 @@ bool g_developer_tabs = false;
 void draw_diagnostics() {
     if (g_framework != nullptr) {
         const auto& game = g_framework->game_info();
-        ImGui::Text("Base: 0x%llX  Size: 0x%X  PE timestamp: 0x%08X", static_cast<unsigned long long>(game.base), game.size_of_image,
+        ni::Text("Base: 0x%llX  Size: 0x%X  PE timestamp: 0x%08X", static_cast<unsigned long long>(game.base), game.size_of_image,
             game.timestamp);
     }
 
     // Game-thread diagnostics: which thread runs game logic and where on_update comes from.
     const auto gt = core::game_thread::stats();
-    ImGui::Text("Tick source: %s   (game thread id: %u)", core::game_thread::to_string(gt.source), gt.game_tid);
-    ImGui::Text("GameUpdate: %.1f/s  tid %u%s  (total %llu)", gt.update_rate, gt.update_tid, gt.update_tid_stable ? "" : " [varies]",
+    ni::Text("Tick source: %s   (game thread id: %u)", core::game_thread::to_string(gt.source), gt.game_tid);
+    ni::Text("GameUpdate: %.1f/s  tid %u%s  (total %llu)", gt.update_rate, gt.update_tid, gt.update_tid_stable ? "" : ni::T(" [varies]"),
         static_cast<unsigned long long>(gt.updates));
-    ImGui::Text("Present:    %.1f/s  tid %u", gt.present_rate, gt.present_tid);
-    ImGui::Text("Spawns:     %llu    last tid %u", static_cast<unsigned long long>(gt.spawns), gt.spawn_tid);
+    ni::Text("Present:    %.1f/s  tid %u", gt.present_rate, gt.present_tid);
+    ni::Text("Spawns:     %llu    last tid %u", static_cast<unsigned long long>(gt.spawns), gt.spawn_tid);
 
     // Script-function table (walked at most every 5 s).
     static core::script_table::Summary summary{};
@@ -61,55 +62,55 @@ void draw_diagnostics() {
         last = ImGui::GetTime();
     }
     if (!summary.available) {
-        ImGui::TextDisabled("Script functions: table unavailable");
+        ni::TextDisabled("Script functions: table unavailable");
     } else {
-        ImGui::Text("Script functions: %zu nodes, %zu point into code, list %s", summary.nodes, summary.functions_in_code,
-            summary.cycle_closed ? "closed (circular)" : "NOT closed");
+        ni::Text("Script functions: %zu nodes, %zu point into code, list %s", summary.nodes, summary.functions_in_code,
+            summary.cycle_closed ? ni::T("closed (circular)") : ni::T("NOT closed"));
     }
 
     // Memory pool sizes ([Memory] in config.ini, applied at startup).
     const auto& mem = core::memory_pools::status();
     if (!mem.failure.empty()) {
-        ImGui::TextColored(RED, "Memory pools: not changed (%s)", mem.failure.c_str());
+        ni::TextColored(RED, "Memory pools: not changed (%s)", mem.failure.c_str());
     } else if (mem.applied) {
-        ImGui::Text("Memory pools: %zu sizes changed by [Memory] in config.ini", mem.patches.size());
+        ni::Text("Memory pools: %zu sizes changed by [Memory] in config.ini", mem.patches.size());
     } else {
-        ImGui::Text("Memory pools: game sizes");
+        ni::Text("Memory pools: game sizes");
     }
-    if (ImGui::TreeNode("Memory pool sizes")) {
+    if (ni::TreeNode("Memory pool sizes")) {
         static std::vector<sdk::memory_pools::Pool> pools{}; // fixed after startup: parsed once the anchor is resolved
         if (pools.empty()) {
             pools = core::memory_pools::pools();
         }
         if (pools.empty()) {
-            ImGui::TextDisabled("Unavailable (MemoryPoolSetup anchor not found)");
+            ni::TextDisabled("Unavailable (MemoryPoolSetup anchor not found)");
         }
         for (const auto& p : pools) {
-            ImGui::Text("%s%-22s %9.2f MB", p.root ? "" : "  ", p.name.c_str(), p.size / 1048576.0);
+            ni::Text("%s%-22s %9.2f MB", p.root ? "" : "  ", p.name.c_str(), p.size / 1048576.0);
         }
         ImGui::TreePop();
     }
 }
 
 void draw_general_tab() {
-    ImGui::Text("NierFramework %s", NIERFW_VERSION_STRING);
+    ni::Text("NierFramework %s", NIERFW_VERSION_STRING);
     ImGui::SameLine();
-    ImGui::TextDisabled("  Insert: open / close this menu");
+    ni::TextDisabled("  Insert: open / close this menu");
     ImGui::Separator();
 
     // Game build.
     if (g_framework != nullptr) {
         const auto& game = g_framework->game_info();
         if (is_known_build(game.timestamp)) {
-            ImGui::TextColored(GREEN, "Game: %s (supported build)", game.exe_name.c_str());
+            ni::TextColored(GREEN, "Game: %s (supported build)", game.exe_name.c_str());
         } else {
-            ImGui::TextColored(YELLOW, "Game: %s (unknown build 0x%08X: some features may be disabled)", game.exe_name.c_str(),
+            ni::TextColored(YELLOW, "Game: %s (unknown build 0x%08X: some features may be disabled)", game.exe_name.c_str(),
                 game.timestamp);
         }
     }
 
     if (const auto* host = core::game_module::host()) {
-        ImGui::Text("Running as a mod of %s %s", host->name.c_str(), host->version.c_str());
+        ni::Text("Running as a mod of %s %s", host->name.c_str(), host->version.c_str());
     }
 
     // Game addresses found at startup.
@@ -122,11 +123,11 @@ void draw_general_tab() {
         failed += a.status() == core::AnchorStatus::Failed ? 1 : 0;
     }
     if (ok + failed < total) {
-        ImGui::TextDisabled("Features: finding game addresses...");
+        ni::TextDisabled("Features: finding game addresses...");
     } else if (failed == 0) {
-        ImGui::TextColored(GREEN, "Features: all available (%zu/%zu game addresses found)", ok, total);
+        ni::TextColored(GREEN, "Features: all available (%zu/%zu game addresses found)", ok, total);
     } else {
-        ImGui::TextColored(YELLOW, "Features: %zu/%zu game addresses found, features that need the others are disabled", ok, total);
+        ni::TextColored(YELLOW, "Features: %zu/%zu game addresses found, features that need the others are disabled", ok, total);
     }
 
     // Mods.
@@ -134,25 +135,25 @@ void draw_general_tab() {
     const auto script_errors = std::count_if(scripts.begin(), scripts.end(), [](const auto& s) { return !s.loaded || !s.error.empty(); });
     const auto plugins = plugin::plugins();
     const auto plugin_errors = std::count_if(plugins.begin(), plugins.end(), [](const auto& p) { return !p.initialized; });
-    ImGui::Text("Scripts: %zu", scripts.size());
+    ni::Text("Scripts: %zu", scripts.size());
     if (script_errors > 0) {
         ImGui::SameLine();
-        ImGui::TextColored(RED, "(%lld with errors, see Scripts)", static_cast<long long>(script_errors));
+        ni::TextColored(RED, "(%lld with errors, see Scripts)", static_cast<long long>(script_errors));
     }
     ImGui::SameLine();
-    ImGui::Text("   Plugins: %zu", plugins.size());
+    ni::Text("   Plugins: %zu", plugins.size());
     if (plugin_errors > 0) {
         ImGui::SameLine();
-        ImGui::TextColored(RED, "(%lld failed, see Plugins)", static_cast<long long>(plugin_errors));
+        ni::TextColored(RED, "(%lld failed, see Plugins)", static_cast<long long>(plugin_errors));
     }
 
-    ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+    ni::Text("FPS: %.1f", ImGui::GetIO().Framerate);
 
     ImGui::Spacing();
-    if (ImGui::CollapsingHeader("Diagnostics")) {
+    if (ni::CollapsingHeader("Diagnostics")) {
         draw_diagnostics();
-        ImGui::Checkbox("Show developer tabs (Anchors, Hooks, Entities, Camera)", &g_developer_tabs);
-        ImGui::TextDisabled("Set DeveloperMode=1 under [Debug] in nierframework/config.ini to show them at startup.");
+        ni::Checkbox("Show developer tabs (Anchors, Hooks, Entities, Camera)", &g_developer_tabs);
+        ni::TextDisabled("Set DeveloperMode=1 under [Debug] in nierframework/config.ini to show them at startup.");
     }
 }
 
@@ -160,9 +161,9 @@ void draw_hooks_tab() {
     const auto hooks = core::HookManager::get().list();
 
     if (ImGui::BeginTable("hooks", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders)) {
-        ImGui::TableSetupColumn("Name");
-        ImGui::TableSetupColumn("Type");
-        ImGui::TableSetupColumn("Address");
+        ni::TableSetupColumn("Name");
+        ni::TableSetupColumn("Type");
+        ni::TableSetupColumn("Address");
         ImGui::TableHeadersRow();
 
         for (const auto& h : hooks) {
@@ -170,9 +171,9 @@ void draw_hooks_tab() {
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(h.name.c_str());
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(h.mid ? "mid" : "inline");
+            ImGui::TextUnformatted(ni::T(h.mid ? "mid" : "inline"));
             ImGui::TableNextColumn();
-            ImGui::Text("%p", h.target);
+            ni::Text("%p", h.target);
         }
 
         ImGui::EndTable();
@@ -230,7 +231,7 @@ void draw(bool menu_open) {
                 {"Log", &draw_log_console},
             };
             for (const auto& [name, fn] : tabs) {
-                if (ImGui::BeginTabItem(name)) {
+                if (ni::BeginTabItem(name)) {
                     fn();
                     ImGui::EndTabItem();
                 }
@@ -245,7 +246,7 @@ void draw(bool menu_open) {
                     {"Hooks", &draw_hooks_tab},
                 };
                 for (const auto& [name, fn] : dev_tabs) {
-                    if (ImGui::BeginTabItem(name)) {
+                    if (ni::BeginTabItem(name)) {
                         fn();
                         ImGui::EndTabItem();
                     }

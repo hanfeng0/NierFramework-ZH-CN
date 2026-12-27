@@ -3,6 +3,7 @@
 
 #include <imgui.h>
 
+#include "UiWidgets.hpp"
 #include "sdk/EntityList.hpp"
 #include "sdk/Rtti.hpp"
 
@@ -68,14 +69,14 @@ std::optional<uint32_t> selected_entity_handle() {
 
 void draw_entity_explorer() {
     if (!sdk::EntityList::capacity()) {
-        ImGui::TextColored(ImVec4{1.0f, 0.4f, 0.4f, 1.0f}, "EntityList unavailable (anchor failed or not allocated yet)");
+        ni::TextColored(ImVec4{1.0f, 0.4f, 0.4f, 1.0f}, "EntityList unavailable (anchor failed or not allocated yet)");
         return;
     }
 
     ImGui::SetNextItemWidth(220.0f);
-    ImGui::Combo("Category", &g_category, CATEGORY_NAMES, IM_ARRAYSIZE(CATEGORY_NAMES));
+    ni::Combo("Category", &g_category, CATEGORY_NAMES, IM_ARRAYSIZE(CATEGORY_NAMES));
     ImGui::SameLine();
-    g_filter.Draw("Filter (name or class)", 200.0f);
+    ni::FilterDraw(g_filter, "Filter (name or class)", 200.0f);
 
     // Collect the filtered rows once per frame, then draw with a clipper.
     std::vector<Row> rows{};
@@ -99,16 +100,16 @@ void draw_entity_explorer() {
         return true;
     });
 
-    ImGui::Text("%zu shown / %zu entities (game counter: %u)", rows.size(), total, sdk::EntityList::count().value_or(0));
+    ni::Text("%zu shown / %zu entities (game counter: %u)", rows.size(), total, sdk::EntityList::count().value_or(0));
 
     const float details_height = g_selected ? 260.0f : 0.0f;
     constexpr auto flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable;
 
     if (ImGui::BeginTable("entity_table", 3, flags, ImVec2{0, -details_height})) {
         ImGui::TableSetupScrollFreeze(0, 1);
-        ImGui::TableSetupColumn("Handle", ImGuiTableColumnFlags_WidthFixed);
-        ImGui::TableSetupColumn("Name");
-        ImGui::TableSetupColumn("Class");
+        ni::TableSetupColumn("Handle", ImGuiTableColumnFlags_WidthFixed);
+        ni::TableSetupColumn("Name");
+        ni::TableSetupColumn("Class");
         ImGui::TableHeadersRow();
 
         ImGuiListClipper clipper{};
@@ -122,7 +123,7 @@ void draw_entity_explorer() {
                 char label[32]{};
                 std::snprintf(label, sizeof(label), "%08X", r.handle);
                 const bool selected = g_selected && *g_selected == r.handle;
-                if (ImGui::Selectable(label, selected, ImGuiSelectableFlags_SpanAllColumns)) {
+                if (ni::Selectable(label, selected, ImGuiSelectableFlags_SpanAllColumns)) {
                     g_selected = selected ? std::nullopt : std::optional{r.handle};
                 }
 

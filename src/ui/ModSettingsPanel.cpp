@@ -5,6 +5,7 @@
 
 #include <imgui.h>
 
+#include "UiWidgets.hpp"
 #include "core/Config.hpp"
 #include "core/ModSettings.hpp"
 
@@ -30,19 +31,19 @@ void draw_option(ms::Option& o) {
     switch (d.kind) {
     case ms::Kind::Switch: {
         bool on = current != 0.0f;
-        if (ImGui::Checkbox(name, &on)) {
+        if (ni::Checkbox(name, &on)) {
             ms::change(o, on ? 1.0f : 0.0f);
         }
         break;
     }
     case ms::Kind::Button:
-        if (ImGui::Button(name)) {
+        if (ni::Button(name)) {
             ms::change(o, 1.0f);
         }
         break;
     case ms::Kind::Slider: {
         float v = current;
-        if (ImGui::SliderFloat(name, &v, d.min, d.max, number_format().c_str(), ImGuiSliderFlags_AlwaysClamp)) {
+        if (ni::SliderFloat(name, &v, d.min, d.max, number_format().c_str(), ImGuiSliderFlags_AlwaysClamp)) {
             ms::change(o, d.step > 0.0f ? d.min + std::round((v - d.min) / d.step) * d.step : v);
         }
         break;
@@ -56,17 +57,17 @@ void draw_option(ms::Option& o) {
         for (const char c : label) {
             safe += c == '%' ? "%%" : std::string(1, c);
         }
-        if (!d.steps.empty() && ImGui::SliderInt(name, &i, 0, static_cast<int>(d.steps.size()) - 1, safe.c_str(), ImGuiSliderFlags_AlwaysClamp)) {
+        if (!d.steps.empty() && ni::SliderInt(name, &i, 0, static_cast<int>(d.steps.size()) - 1, safe.c_str(), ImGuiSliderFlags_AlwaysClamp)) {
             ms::change(o, d.steps[static_cast<size_t>(i)]);
         }
         break;
     }
     case ms::Kind::Choice: {
         const auto i = static_cast<size_t>(current);
-        if (ImGui::BeginCombo(name, i < d.choices.size() ? d.choices[i].c_str() : "")) {
+        if (ni::BeginCombo(name, i < d.choices.size() ? d.choices[i].c_str() : "")) {
             for (size_t c = 0; c < d.choices.size(); ++c) {
                 ImGui::PushID(static_cast<int>(c));
-                if (ImGui::Selectable(d.choices[c].c_str(), c == i)) {
+                if (ni::Selectable(d.choices[c].c_str(), c == i)) {
                     ms::change(o, static_cast<float>(c));
                 }
                 ImGui::PopID();
@@ -77,7 +78,7 @@ void draw_option(ms::Option& o) {
     }
     }
     if (!d.info.empty()) {
-        ImGui::SetItemTooltip("%s", d.info.c_str());
+        ni::SetItemTooltip("%s", d.info.c_str());
     }
 }
 } // namespace
@@ -90,9 +91,9 @@ void draw_script_options(const std::string& script) {
             continue;
         }
         ImGui::PushID(card);
-        if (ImGui::CollapsingHeader(card->title.c_str(), flags)) {
+        if (ni::CollapsingHeader(card->title.c_str(), flags)) {
             if (!card->subtitle.empty()) {
-                ImGui::TextDisabled("%s", card->subtitle.c_str());
+                ni::TextDisabled("%s", card->subtitle.c_str());
             }
             for (auto& o : card->options) {
                 ImGui::PushID(static_cast<int>(o->index));

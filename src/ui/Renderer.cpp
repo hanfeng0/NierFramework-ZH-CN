@@ -1,5 +1,10 @@
+#include <algorithm>
 #include <atomic>
+#include <cstring>
+#include <cwctype>
+#include <filesystem>
 #include <string>
+#include <vector>
 
 #include <d3d11.h>
 #include <wrl/client.h>
@@ -9,6 +14,7 @@
 #include <imgui_impl_win32.h>
 #include <spdlog/spdlog.h>
 
+#include "I18n.hpp"
 #include "Menu.hpp"
 #include "core/Config.hpp"
 #include "core/EventBus.hpp"
@@ -126,6 +132,57 @@ bool create_rtv(IDXGISwapChain* swapchain) {
     return true;
 }
 
+// 汉化版：ImGui 默认字体只有 ASCII，这里给字体图集挂上中文字体。
+// 顺序：nierframework/fonts/ 下的字体文件（.ttf/.ttc/.otf，按文件名排序）→ 系统微软雅黑等。
+// 字号按渲染分辨率缩放（1080p 基准 18px）。
+void load_cjk_font(UINT height) {
+    auto& io = ImGui::GetIO();
+    std::vector<std::filesystem::path> candidates{};
+    std::error_code ec{};
+
+    const auto dir = paths::framework_dir() / L"fonts";
+    if (std::filesystem::is_directory(dir, ec)) {
+        std::vector<std::filesystem::path> bundled{};
+        for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+            if (!entry.is_regular_file(ec)) {
+                continue;
+            }
+            auto ext = entry.path().extension().wstring();
+            for (auto& c : ext) {
+                c = static_cast<wchar_t>(towlower(c));
+            }
+            if (ext == L".ttf" || ext == L".ttc" || ext == L".otf") {
+                bundled.push_back(entry.path());
+            }
+        }
+        std::sort(bundled.begin(), bundled.end());
+        candidates.insert(candidates.end(), bundled.begin(), bundled.end());
+    }
+
+    wchar_t windir[MAX_PATH]{};
+    if (const auto n = GetWindowsDirectoryW(windir, MAX_PATH); n > 0 && n < MAX_PATH) {
+        const std::filesystem::path fonts = std::filesystem::path{windir} / L"Fonts";
+        for (const wchar_t* name : {L"msyh.ttc", L"msyh.ttf", L"Deng.ttf", L"simhei.ttf", L"simsun.ttc"}) {
+            const auto p = fonts / name;
+            if (std::filesystem::is_regular_file(p, ec)) {
+                candidates.push_back(p);
+            }
+        }
+    }
+
+    const float scale = std::clamp(static_cast<float>(height) / 1080.0f, 0.75f, 3.0f);
+    const float size = 18.0f * scale;
+
+    for (const auto& path : candidates) {
+        const std::string utf8 = paths::to_utf8(path);
+        if (io.Fonts->AddFontFromFileTTF(utf8.c_str(), size, nullptr, io.Fonts->GetGlyphRangesChineseFull()) != nullptr) {
+            spdlog::info("[UI] 中文字体: {} ({:.0f} px)", utf8, size);
+            return;
+        }
+    }
+    spdlog::warn("[UI] 未找到中文字体（nierframework/fonts/*.ttf 或系统 msyh.ttc），中文将显示为缺字");
+}
+
 bool initialize(IDXGISwapChain* swapchain) {
     DXGI_SWAP_CHAIN_DESC desc{};
     if (FAILED(swapchain->GetDesc(&desc)) || desc.OutputWindow == nullptr) {
@@ -150,6 +207,17 @@ bool initialize(IDXGISwapChain* swapchain) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
 
     ImGui::StyleColorsDark();
+
+    // 汉化版：按 config.ini 的 [General] Language 决定界面语言（默认简体中文，Language=en 恢复英文），
+    // 中文模式下给字体图集挂上中文字体。
+    {
+        const std::string& lang = config::get().language;
+        const bool english = _stricmp(lang.c_str(), "en") == 0 || _stricmp(lang.c_str(), "english") == 0;
+        i18n::init(!english);
+        if (!english) {
+            load_cjk_font(desc.BufferDesc.Height);
+        }
+    }
 
     if (!ImGui_ImplWin32_Init(g.hwnd) || !ImGui_ImplDX11_Init(g.device.Get(), g.context.Get())) {
         spdlog::error("[UI] ImGui backend init failed, UI disabled");

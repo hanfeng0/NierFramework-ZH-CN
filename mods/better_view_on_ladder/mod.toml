@@ -1,0 +1,5 @@
+id = "better_view_on_ladder"
+display_name = "Better View on Ladder"
+version = "1.0.0"
+author = "Gustavo Fuzer"
+requires = ["nierframework"]

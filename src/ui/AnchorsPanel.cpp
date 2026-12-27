@@ -2,6 +2,7 @@
 
 #include <imgui.h>
 
+#include "UiWidgets.hpp"
 #include "core/AnchorResolver.hpp"
 #include "core/Framework.hpp"
 #include "core/GameModule.hpp"
@@ -14,24 +15,24 @@ void draw_anchors_panel() {
     const auto& anchors = resolver.anchors();
 
     if (!resolver.finished()) {
-        ImGui::TextColored(ImVec4{1.0f, 0.8f, 0.3f, 1.0f}, "Resolving anchors...");
+        ni::TextColored(ImVec4{1.0f, 0.8f, 0.3f, 1.0f}, "Resolving anchors...");
     } else {
         size_t ok = 0;
         for (const auto& a : anchors) {
             ok += a.ok() ? 1 : 0;
         }
         const auto color = ok == anchors.size() ? ImVec4{0.4f, 1.0f, 0.4f, 1.0f} : ImVec4{1.0f, 0.4f, 0.4f, 1.0f};
-        ImGui::TextColored(color, "%zu / %zu anchors OK", ok, anchors.size());
+        ni::TextColored(color, "%zu / %zu anchors OK", ok, anchors.size());
     }
     if (resolver.finished()) {
         ImGui::BeginDisabled(resolver.verifying());
-        if (ImGui::Button(resolver.verifying() ? "Verifying..." : "Verify all strategies")) {
+        if (ni::Button(resolver.verifying() ? "Verifying..." : "Verify all strategies")) {
             resolver.verify_all_async(core::game_module::module());
         }
         ImGui::EndDisabled();
         ImGui::SameLine();
     }
-    ImGui::TextDisabled("Hover a row for details. Full report in log.txt.");
+    ni::TextDisabled("Hover a row for details. Full report in log.txt.");
 
     const uintptr_t base = g_framework != nullptr ? g_framework->game_info().base : 0;
     constexpr auto flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
@@ -41,11 +42,11 @@ void draw_anchors_panel() {
     }
 
     ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed);
-    ImGui::TableSetupColumn("Name");
-    ImGui::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthFixed);
-    ImGui::TableSetupColumn("RVA", ImGuiTableColumnFlags_WidthFixed);
-    ImGui::TableSetupColumn("Via");
+    ni::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed);
+    ni::TableSetupColumn("Name");
+    ni::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthFixed);
+    ni::TableSetupColumn("RVA", ImGuiTableColumnFlags_WidthFixed);
+    ni::TableSetupColumn("Via");
     ImGui::TableHeadersRow();
 
     for (const auto& a : anchors) {
@@ -55,14 +56,14 @@ void draw_anchors_panel() {
         ImGui::TableNextColumn();
         switch (a.status()) {
         case core::AnchorStatus::Ok:
-            ImGui::TextColored(report.winning_index == 0 ? ImVec4{0.4f, 1.0f, 0.4f, 1.0f} : ImVec4{1.0f, 0.8f, 0.3f, 1.0f},
+            ni::TextColored(report.winning_index == 0 ? ImVec4{0.4f, 1.0f, 0.4f, 1.0f} : ImVec4{1.0f, 0.8f, 0.3f, 1.0f},
                 report.winning_index == 0 ? "OK" : "OK*");
             break;
         case core::AnchorStatus::Failed:
-            ImGui::TextColored(ImVec4{1.0f, 0.4f, 0.4f, 1.0f}, "FAILED");
+            ni::TextColored(ImVec4{1.0f, 0.4f, 0.4f, 1.0f}, "FAILED");
             break;
         default:
-            ImGui::TextDisabled("...");
+            ni::TextDisabled("...");
             break;
         }
 
@@ -75,34 +76,34 @@ void draw_anchors_panel() {
 
         ImGui::TableNextColumn();
         if (const auto addr = a.get(); addr) {
-            ImGui::Text("+0x%llX", static_cast<unsigned long long>(*addr - base));
+            ni::Text("+0x%llX", static_cast<unsigned long long>(*addr - base));
         } else {
-            ImGui::TextDisabled("-");
+            ni::TextDisabled("-");
         }
 
         ImGui::TableNextColumn();
         if (report.winning_index >= 0) {
-            ImGui::Text("#%d %s", report.winning_index, report.winning_strategy.c_str());
+            ni::Text("#%d %s", report.winning_index, report.winning_strategy.c_str());
         } else {
-            ImGui::TextDisabled("-");
+            ni::TextDisabled("-");
         }
 
         if (hovered) {
             ImGui::BeginTooltip();
-            ImGui::Text("%s (%s)", a.name().c_str(), core::to_string(a.kind()));
+            ni::Text("%s (%s)", a.name().c_str(), core::to_string(a.kind()));
             if (const auto addr = a.get(); addr) {
-                ImGui::Text("Address: 0x%llX", static_cast<unsigned long long>(*addr));
+                ni::Text("Address: 0x%llX", static_cast<unsigned long long>(*addr));
             }
             if (!a.note().empty()) {
-                ImGui::TextDisabled("%s", a.note().c_str());
+                ni::TextDisabled("%s", a.note().c_str());
             }
-            ImGui::Text("Strategies: %zu  (%.1f ms)", a.strategy_count(), report.elapsed_ms);
+            ni::Text("Strategies: %zu  (%.1f ms)", a.strategy_count(), report.elapsed_ms);
             for (const auto& f : report.failures) {
-                ImGui::TextColored(ImVec4{1.0f, 0.6f, 0.6f, 1.0f}, "%s", f.c_str());
+                ni::TextColored(ImVec4{1.0f, 0.6f, 0.6f, 1.0f}, "%s", f.c_str());
             }
             if (!report.verification.empty()) {
                 ImGui::Separator();
-                ImGui::Text("Verification: %s", report.verified_ok ? "all strategies agree" : "MISMATCH");
+                ni::Text("Verification: %s", report.verified_ok ? ni::T("all strategies agree") : ni::T("MISMATCH"));
                 for (const auto& v : report.verification) {
                     ImGui::TextUnformatted(v.c_str());
                 }

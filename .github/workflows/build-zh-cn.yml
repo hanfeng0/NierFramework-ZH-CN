@@ -1,0 +1,55 @@
+name: build-zh-cn
+
+# 云端编译 NierFramework 汉化版 + 三个插件（Model Swap / Free Flight / Better View on Ladder）。
+# 运行器 windows-latest 自带 VS2022 与 CMake，本地不需要安装工具链。
+# 触发：推送到 main / zh-cn 分支，或在 Actions 页面手动运行（Run workflow）。
+on:
+  push:
+    branches: [main, master, zh-cn]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: 拉取源码（含子模块）
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: 查看工具链版本
+        run: |
+          cmake --version
+
+      - name: 配置（CMake / VS2022 / x64，不部署到游戏目录）
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DNIERFW_DEPLOY=OFF
+
+      - name: 编译 Release
+        run: cmake --build build --config Release --parallel
+
+      - name: 打包四个模组（复用上游脚本）
+        run: |
+          ./tools/package_framework.ps1 -Config Release -Out dist
+          ./tools/package_mod.ps1 -Mod mods/model_swap -Config Release -Out dist
+          ./tools/package_mod.ps1 -Mod mods/free_flight -Config Release -Out dist
+          ./tools/package_mod.ps1 -Mod mods/better_view_on_ladder -Config Release -Out dist
+
+      - name: 产物改名加“汉化版”后缀
+        run: |
+          Get-ChildItem dist *.zip | ForEach-Object {
+            $new = $_.BaseName + '-汉化版.zip'
+            Rename-Item -LiteralPath $_.FullName -NewName $new
+          }
+          Get-ChildItem dist | Format-Table Name, @{n='MB';e={[math]::Round($_.Length/1MB,2)}}
+
+      - name: 上传产物（Actions 页面底部 Artifacts 下载）
+        uses: actions/upload-artifact@v4
+        with:
+          name: nierframework-zh-cn
+          path: dist/*.zip
+          if-no-files-found: error

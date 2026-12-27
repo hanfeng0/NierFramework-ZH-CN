@@ -1,5 +1,6 @@
 #include <cwchar>
 #include <cwctype>
+#include <iterator>
 #include <string_view>
 
 #include <Windows.h>
@@ -22,6 +23,12 @@ void load() {
 
     g_settings.console = GetPrivateProfileIntW(L"General", L"Console", 0, ini.c_str()) != 0;
     g_settings.log_level = static_cast<int>(GetPrivateProfileIntW(L"General", L"LogLevel", 2, ini.c_str()));
+    // [General] Language: "en" keeps the English UI, anything else (default) shows 简体中文.
+    {
+        wchar_t lang[32]{};
+        GetPrivateProfileStringW(L"General", L"Language", L"zh-CN", lang, static_cast<DWORD>(std::size(lang)), ini.c_str());
+        g_settings.language = paths::to_utf8(std::filesystem::path{std::wstring{lang}});
+    }
     g_settings.ui_self_test = GetPrivateProfileIntW(L"Debug", L"UiSelfTest", 0, ini.c_str()) != 0;
     g_settings.menu_open_on_start = GetPrivateProfileIntW(L"Debug", L"MenuOpenOnStart", 0, ini.c_str()) != 0;
     g_settings.developer_mode = GetPrivateProfileIntW(L"Debug", L"DeveloperMode", 0, ini.c_str()) != 0;

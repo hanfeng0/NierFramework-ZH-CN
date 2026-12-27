@@ -2,6 +2,7 @@
 
 #include <imgui.h>
 
+#include "UiWidgets.hpp"
 #include "api/lua/ScriptRunner.hpp"
 
 #include "ModSettingsPanel.hpp"
@@ -13,7 +14,7 @@ constexpr ImVec4 RED{1.0f, 0.4f, 0.4f, 1.0f};
 constexpr ImVec4 YELLOW{1.0f, 0.8f, 0.3f, 1.0f};
 
 void draw_error(const lua::ScriptRunner::ScriptInfo& s) {
-    ImGui::TextColored(s.loaded ? YELLOW : RED, "[%s] %s", s.loaded ? "callback disabled" : "load error", s.name.c_str());
+    ni::TextColored(s.loaded ? YELLOW : RED, "[%s] %s", s.loaded ? ni::T("callback disabled") : ni::T("load error"), s.name.c_str());
     ImGui::Indent();
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextUnformatted(s.error.c_str());
@@ -29,11 +30,11 @@ void draw_scripts_panel() {
     const auto scripts = runner.scripts();
     const auto failed = std::ranges::count_if(scripts, [](const auto& s) { return !s.loaded || !s.error.empty(); });
 
-    if (ImGui::Button("Reload scripts")) {
+    if (ni::Button("Reload scripts")) {
         runner.request_reload();
     }
     ImGui::SameLine();
-    ImGui::TextDisabled("%zu script(s), %lld with errors - folders: nierframework/autorun and YoRHa Protocol mods", scripts.size(),
+    ni::TextDisabled("%zu script(s), %lld with errors - folders: nierframework/autorun and YoRHa Protocol mods", scripts.size(),
         static_cast<long long>(failed));
 
     for (const auto& s : scripts) {
@@ -41,13 +42,13 @@ void draw_scripts_panel() {
             draw_error(s);
         }
     }
-    if (ImGui::TreeNode("Loaded files")) {
+    if (ni::TreeNode("Loaded files")) {
         for (const auto& s : scripts) {
             if (s.loaded) {
-                ImGui::BulletText("%s", s.name.c_str());
+                ni::BulletText("%s", s.name.c_str());
                 if (!s.mod.empty()) {
                     ImGui::SameLine();
-                    ImGui::TextDisabled("(YoRHa Protocol mod: %s)", s.mod.c_str());
+                    ni::TextDisabled("(YoRHa Protocol mod: %s)", s.mod.c_str());
                 }
             }
         }

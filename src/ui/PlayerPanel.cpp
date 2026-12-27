@@ -4,6 +4,7 @@
 
 #include <imgui.h>
 
+#include "UiWidgets.hpp"
 #include "core/GameThread.hpp"
 #include "core/Memory.hpp"
 #include "sdk/GameText.hpp"
@@ -19,20 +20,20 @@ namespace {
 const char* action_name(uint32_t s) {
     switch (s) {
     case 0:
-    case 1: return "idle";
-    case 2: return "moving";
-    case 3: return "running";
-    case 5: return "jumping";
-    case 11: return "falling";
-    case 16: return "light attack";
-    case 18: return "evading";
-    case 20: return "heavy attack";
+    case 1: return ni::T("idle");
+    case 2: return ni::T("moving");
+    case 3: return ni::T("running");
+    case 5: return ni::T("jumping");
+    case 11: return ni::T("falling");
+    case 16: return ni::T("light attack");
+    case 18: return ni::T("evading");
+    case 20: return ni::T("heavy attack");
     default: return nullptr;
     }
 }
 
 void row(const char* label) {
-    ImGui::TextDisabled("%s", label);
+    ni::TextDisabled("%s", ni::T(label));
     ImGui::SameLine(110.0f);
 }
 } // namespace
@@ -41,8 +42,8 @@ void draw_player_panel() {
     const auto player = sdk::Player::get();
 
     if (!player) {
-        ImGui::TextDisabled("No player right now (menu, loading or cutscene).");
-        if (ImGui::CollapsingHeader("Why?")) {
+        ni::TextDisabled("No player right now (menu, loading or cutscene).");
+        if (ni::CollapsingHeader("Why?")) {
             ImGui::TextUnformatted(sdk::player_unavailable_reason());
         }
         return;
@@ -55,9 +56,9 @@ void draw_player_panel() {
     const auto level = player->level();
     const auto max_level = player->max_level();
     if (level && max_level) {
-        ImGui::Text("%d / %d", *level, *max_level);
+        ni::Text("%d / %d", *level, *max_level);
     } else {
-        ImGui::TextDisabled("-");
+        ni::TextDisabled("-");
     }
 
     row("HP");
@@ -68,21 +69,21 @@ void draw_player_panel() {
         snprintf(overlay, sizeof(overlay), "%d / %d", *hp, *hp_max);
         ImGui::ProgressBar(static_cast<float>(*hp) / static_cast<float>(*hp_max), ImVec2{260.0f, 0.0f}, overlay);
     } else {
-        ImGui::TextDisabled("-");
+        ni::TextDisabled("-");
     }
 
     row("Experience");
     if (const auto exp = sdk::experience()) {
-        ImGui::Text("%d", *exp);
+        ni::Text("%d", *exp);
     } else {
-        ImGui::TextDisabled("-");
+        ni::TextDisabled("-");
     }
 
     row("Money");
     if (const auto money = sdk::money()) {
-        ImGui::Text("%d G", *money);
+        ni::Text("%d G", *money);
     } else {
-        ImGui::TextDisabled("-");
+        ni::TextDisabled("-");
     }
 
     row("Weapons");
@@ -94,17 +95,18 @@ void draw_player_panel() {
             }
             const bool active = set && *set == s;
             const auto id = [](int32_t v) {
-                return v > 0 ? std::format("{} ({})", sdk::text::item_name(v).value_or("?"), v) : std::string{"empty"};
+                return v > 0 ? std::format("{} ({})", sdk::text::item_name(v).value_or("?"), v) : std::string{ni::T("empty")};
             };
-            const auto text = std::format("Set {}: light {}, heavy {}{}", s + 1, id(w->ids[s][0]), id(w->ids[s][1]), active ? "  (active)" : "");
+            const auto text = i18n::fmt("Set {}: light {}, heavy {}{}", s + 1, id(w->ids[s][0]), id(w->ids[s][1]),
+                active ? ni::T("  (active)") : "");
             if (active) {
                 ImGui::TextUnformatted(text.c_str());
             } else {
-                ImGui::TextDisabled("%s", text.c_str());
+                ni::TextDisabled("%s", text.c_str());
             }
         }
     } else {
-        ImGui::TextDisabled("-");
+        ni::TextDisabled("-");
     }
 
     row("Pods");
@@ -116,28 +118,28 @@ void draw_player_panel() {
                 row("");
             }
             const auto program = p->ids[i] > 0 ? std::format("{} ({})", sdk::text::pod_program_name(p->ids[i]).value_or("?"), p->ids[i])
-                                               : std::string{"no program"};
-            const auto pod_level = levels ? std::format(" Lv{}", levels->levels[i]) : std::string{};
-            const auto text = std::format("{}{}: {}", sdk::text::pod_name(i).value_or(std::format("Pod {}", "ABC"[i])), pod_level, program);
+                                               : std::string{ni::T("no program")};
+            const auto pod_level = levels ? i18n::fmt(" Lv{}", levels->levels[i]) : std::string{};
+            const auto text = std::format("{}{}: {}", sdk::text::pod_name(i).value_or(i18n::fmt("Pod {}", "ABC"[i])), pod_level, program);
             if (active && *active == i) {
-                ImGui::Text("%s  (active)", text.c_str());
+                ni::Text("%s  (active)", text.c_str());
             } else {
-                ImGui::TextDisabled("%s", text.c_str());
+                ni::TextDisabled("%s", text.c_str());
             }
         }
         row("");
         if (const auto skin = sdk::pod_skin(); skin && *skin >= 0) {
-            ImGui::TextDisabled("Skin: %s (%d)", sdk::text::item_name(*skin).value_or("?").c_str(), *skin);
+            ni::TextDisabled("Skin: %s (%d)", sdk::text::item_name(*skin).value_or("?").c_str(), *skin);
         } else {
-            ImGui::TextDisabled("Skin: default");
+            ni::TextDisabled("Skin: default");
         }
     } else {
-        ImGui::TextDisabled("-");
+        ni::TextDisabled("-");
     }
 
     row("Cheats");
     bool god = sdk::god_mode();
-    if (ImGui::Checkbox("God mode", &god)) {
+    if (ni::Checkbox("God mode", &god)) {
         sdk::set_god_mode(god);
     }
 
@@ -145,7 +147,7 @@ void draw_player_panel() {
     const auto light = player->flashlight();
     bool light_on = light.value_or(false);
     ImGui::BeginDisabled(!light.has_value());
-    if (ImGui::Checkbox("On##flashlight", &light_on)) {
+    if (ni::Checkbox("On##flashlight", &light_on)) {
         core::game_thread::run_on_game_thread([light_on] {
             if (const auto p = sdk::Player::get()) {
                 p->set_flashlight(light_on);
@@ -156,16 +158,16 @@ void draw_player_panel() {
 
     row("Position");
     if (const auto pos = player->position()) {
-        ImGui::Text("%.2f, %.2f, %.2f", pos->x, pos->y, pos->z);
+        ni::Text("%.2f, %.2f, %.2f", pos->x, pos->y, pos->z);
     } else {
-        ImGui::TextDisabled("-");
+        ni::TextDisabled("-");
     }
 
     row("Facing");
     if (const auto facing = player->facing()) {
-        ImGui::Text("%.1f deg", *facing * 180.0f / std::numbers::pi_v<float>);
+        ni::Text("%.1f deg", *facing * 180.0f / std::numbers::pi_v<float>);
     } else {
-        ImGui::TextDisabled("-");
+        ni::TextDisabled("-");
     }
 
     row("Doing");
@@ -173,16 +175,16 @@ void draw_player_panel() {
         if (const auto* name = action_name(*s)) {
             ImGui::TextUnformatted(name);
         } else {
-            ImGui::TextDisabled("state %u", *s);
+            ni::TextDisabled("state %u", *s);
         }
     } else {
-        ImGui::TextDisabled("-");
+        ni::TextDisabled("-");
     }
 
     ImGui::Spacing();
-    ImGui::TextDisabled("Lua: nier.get_player(), nier.player.*. C: get_player_info, player_*.");
+    ni::TextDisabled("Lua: nier.get_player(), nier.player.*. C: get_player_info, player_*.");
 
-    if (ImGui::CollapsingHeader("Advanced: raw fields")) {
+    if (ni::CollapsingHeader("Advanced: raw fields")) {
         if (const auto handle = player->entity().handle(); handle) {
             draw_entity_details(*handle);
         }

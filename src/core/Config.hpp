@@ -9,6 +9,7 @@ namespace nierfw::config {
 struct Settings {
     bool console{false};   // [General] Console=1 opens a debug console window
     int log_level{2};      // [General] LogLevel: 0=trace 1=debug 2=info 3=warn 4=error
+    std::string language{"zh-CN"}; // [General] Language: "en" = English UI, anything else = 简体中文 (汉化版 default)
     bool ui_self_test{false}; // [Debug] UiSelfTest=1 draws every panel every frame (smoke tests)
     bool menu_open_on_start{false}; // [Debug] MenuOpenOnStart=1 opens the menu (and blocks game input) at startup
     bool developer_mode{false};     // [Debug] DeveloperMode=1 shows the developer tabs (Anchors, Hooks, Entities, Camera)
