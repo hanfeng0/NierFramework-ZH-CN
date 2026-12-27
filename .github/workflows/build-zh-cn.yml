@@ -30,20 +30,36 @@ jobs:
           Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
 
       - name: 配置（CMake 默认生成器 / x64，不部署到游戏目录）
-        shell: pwsh
         run: |
-          $out = cmake -S . -B build -A x64 -DNIERFW_DEPLOY=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5 2>&1 | Out-String
+          $out = cmake -S . -B build -A x64 "-DNIERFW_DEPLOY=OFF" "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" 2>&1 | Out-String
           $code = $LASTEXITCODE
           Write-Host $out
           if ($code -ne 0) {
-            $tail = ($out -split "`r?`n" | Select-Object -Last 45) -join '||'
+            $tail = ($out -split "`r?`n" | Select-Object -Last 40) -join '||'
             $flat = $tail -replace '%','%25' -replace '\|','%7C'
             Write-Host "::error title=CMakeError::$flat"
             exit 1
           }
 
       - name: 编译 Release
-        run: cmake --build build --config Release --parallel
+        run: |
+          $out = cmake --build build --config Release --parallel 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          $lines = $out -split "`r?`n"
+          $bad = $lines | Where-Object { $_ -match 'error C\d+|error LNK\d+|fatal error|FAILED' } | Select-Object -First 12
+          $tail = ($lines | Select-Object -Last 25) -join '||'
+          $flat = $tail -replace '%','%25' -replace '\|','%7C'
+          Write-Host $out
+          if ($bad) {
+            foreach ($b in $bad) {
+              $bf = $b -replace '%','%25' -replace '\|','%7C'
+              Write-Host "::error title=CompileError::$bf"
+            }
+          }
+          if ($code -ne 0) {
+            Write-Host "::error title=BuildTail::$flat"
+            exit 1
+          }
 
       - name: 打包四个模组（复用上游脚本）
         run: |
