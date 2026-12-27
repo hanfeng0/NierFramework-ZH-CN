@@ -36,11 +36,9 @@ jobs:
           $code = $LASTEXITCODE
           Write-Host $out
           if ($code -ne 0) {
-            $lines = $out -split "`r?`n" | Where-Object { $_ -match 'Error|error|not found|No such' } | Select-Object -Last 6
-            foreach ($l in $lines) {
-              $flat = $l -replace '%','%25' -replace "`r",''
-              Write-Host "::error::$flat"
-            }
+            $tail = ($out -split "`r?`n" | Select-Object -Last 45) -join '||'
+            $flat = $tail -replace '%','%25' -replace '\|','%7C'
+            Write-Host "::error title=CMakeError::$flat"
             exit 1
           }
 
