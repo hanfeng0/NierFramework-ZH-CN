@@ -30,7 +30,19 @@ jobs:
           Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
 
       - name: 配置（CMake 默认生成器 / x64，不部署到游戏目录）
-        run: cmake -S . -B build -A x64 -DNIERFW_DEPLOY=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+        shell: pwsh
+        run: |
+          $out = cmake -S . -B build -A x64 -DNIERFW_DEPLOY=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $out
+          if ($code -ne 0) {
+            $lines = $out -split "`r?`n" | Where-Object { $_ -match 'Error|error|not found|No such' } | Select-Object -Last 6
+            foreach ($l in $lines) {
+              $flat = $l -replace '%','%25' -replace "`r",''
+              Write-Host "::error::$flat"
+            }
+            exit 1
+          }
 
       - name: 编译 Release
         run: cmake --build build --config Release --parallel
