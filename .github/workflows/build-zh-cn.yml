@@ -27,7 +27,7 @@ jobs:
           cmake --version
 
       - name: 配置（CMake / VS2022 / x64，不部署到游戏目录）
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DNIERFW_DEPLOY=OFF
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DNIERFW_DEPLOY=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 
       - name: 编译 Release
         run: cmake --build build --config Release --parallel
